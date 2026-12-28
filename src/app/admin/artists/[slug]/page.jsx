@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useEffect, use } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState, useEffect } from 'react';
+import { useRouter, useParams } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -9,30 +9,30 @@ import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { 
   Edit, ChevronLeft, ExternalLink, Music, Youtube, 
-  Instagram, CreditCard, CheckCircle, XCircle, AlertCircle, AlertTriangle, Trash2, PlusCircle 
+  Instagram, CreditCard, CheckCircle, XCircle, AlertCircle, AlertTriangle, Trash2, PlusCircle, RefreshCw, Loader2, X
 } from 'lucide-react';
 import { format } from 'date-fns';
 import ArtistForm from '@/components/admin/ArtistForm';
 import ReleasesTable from '@/components/admin/ReleasesTable';
 import { useToast } from '@/components/ui/use-toast';
 
-export default function ArtistDetailPage({ params }) {
-  // Use React.use() to unwrap the params
-  const unwrappedParams = use(params);
-  const slug = unwrappedParams.slug;
+export default function ArtistDetailPage() {
+  const params = useParams();
+  const slug = Array.isArray(params?.slug) ? params.slug[0] : params?.slug;
   const router = useRouter();
   
   const [artist, setArtist] = useState(null);
   const [releases, setReleases] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [syncingArtist, setSyncingArtist] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
   const [error, setError] = useState(null);
   const { toast } = useToast();
 
   useEffect(() => {
     const fetchArtist = async () => {
       try {
-        // We need to find the artist by slug
-        const response = await fetch(`/api/artists/by-slug/${slug}`);
+        const response = await fetch(`/api/artists/by-slug/${slug}?t=${Date.now()}`, { cache: 'no-store' });
         
         if (!response.ok) {
           throw new Error('Failed to fetch artist details');
@@ -75,7 +75,39 @@ export default function ArtistDetailPage({ params }) {
   }, [slug, artist?._id, artist?.spotifyArtistId]);
   
   const handleEdit = () => {
-    router.push(`/admin/artists?edit=${artist._id}`);
+    setShowEditModal(true);
+  };
+
+  const handleFetchLatestArtist = async () => {
+    if (!artist?._id) return;
+    setSyncingArtist(true);
+    try {
+      const response = await fetch('/api/admin/artists/sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ artistId: artist._id }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Failed to fetch artist metadata');
+      if (result.artist) {
+        setArtist({ ...result.artist, _id: result.artist._id.toString() });
+      }
+      const spNote = result.spotifyPermissionError
+        ? ' (Spotify 403 Premium required; used fallback metadata where available)'
+        : '';
+      toast({
+        title: 'Latest Artist Data Fetched',
+        description: `Updated ${artist.name} via ${result.meta?.source || 'catalog'}.${spNote}`,
+      });
+    } catch (err) {
+      toast({
+        title: 'Fetch Failed',
+        description: err.message,
+        variant: 'destructive',
+      });
+    } finally {
+      setSyncingArtist(false);
+    }
   };
 
   const handleArtistSubmit = async (formData) => {
@@ -89,21 +121,26 @@ export default function ArtistDetailPage({ params }) {
       });
       
       if (!response.ok) {
-        throw new Error('Failed to update artist');
+        const errData = await response.json().catch(() => ({}));
+        throw new Error(errData.error || 'Failed to update artist');
       }
       
       const updatedArtist = await response.json();
       setArtist(updatedArtist);
+      setShowEditModal(false);
       
       toast({
         title: "Artist Updated",
         description: "Artist information has been updated successfully.",
       });
+      if (updatedArtist.slug && updatedArtist.slug !== slug) {
+        router.push(`/admin/artists/${updatedArtist.slug}`);
+      }
     } catch (error) {
       console.error('Error updating artist:', error);
       toast({
         title: "Update Failed",
-        description: "There was an error updating the artist. Please try again.",
+        description: error.message || "There was an error updating the artist. Please try again.",
         variant: "destructive",
       });
     }
@@ -198,7 +235,16 @@ export default function ArtistDetailPage({ params }) {
           <span>Back to Artists</span>
         </Button>
         
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="secondary"
+            onClick={handleFetchLatestArtist}
+            disabled={syncingArtist}
+            className="flex items-center gap-1"
+          >
+            {syncingArtist ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+            <span>Fetch Latest Data</span>
+          </Button>
           <Button variant="outline" onClick={handleDeleteArtist} className="text-red-500 border-red-500 hover:bg-red-100 hover:bg-opacity-10">
             <Trash2 className="w-4 h-4 mr-2" />
             Delete Artist
@@ -210,6 +256,24 @@ export default function ArtistDetailPage({ params }) {
           </Button>
         </div>
       </div>
+
+      {showEditModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 overflow-y-auto">
+          <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-xl font-bold">Edit {artist.name}</h2>
+              <Button variant="ghost" size="icon" onClick={() => setShowEditModal(false)}>
+                <X className="h-5 w-5" />
+              </Button>
+            </div>
+            <ArtistForm
+              initialData={artist}
+              onSubmit={handleArtistSubmit}
+              onCancel={() => setShowEditModal(false)}
+            />
+          </div>
+        </div>
+      )}
       
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
         <div className="md:col-span-1">
@@ -284,16 +348,36 @@ export default function ArtistDetailPage({ params }) {
           </Card>
           
           <Card className="mt-6">
-            <CardHeader>
-              <CardTitle>Spotify Stats</CardTitle>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle>Artist Stats</CardTitle>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={handleFetchLatestArtist}
+                disabled={syncingArtist}
+                title="Fetch latest data"
+              >
+                {syncingArtist ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+              </Button>
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
                 <div>
                   <p className="text-sm text-gray-500">Followers</p>
                   <p className="text-lg font-semibold">
-                    {artist.spotifyData?.followers?.toLocaleString() || 'No data'}
+                    {typeof artist.spotifyData?.followers === 'number'
+                      ? artist.spotifyData.followers.toLocaleString()
+                      : 'No data'}
                   </p>
+                  <p className="text-xs text-gray-400 mt-0.5">
+                    Last fetched:{' '}
+                    {artist.followersLastFetchedAt || artist.lastMetadataFetchAt
+                      ? format(new Date(artist.followersLastFetchedAt || artist.lastMetadataFetchAt), 'PP p')
+                      : 'Never'}
+                  </p>
+                  {artist.metadataSource && (
+                    <p className="text-xs text-purple-400 mt-0.5">Source: {artist.metadataSource}</p>
+                  )}
                 </div>
                 
                 <div>
@@ -567,7 +651,7 @@ export default function ArtistDetailPage({ params }) {
             <TabsContent value="releases">
               <div className="mb-4 flex justify-between items-center">
                 <h2 className="text-xl font-medium">Releases for {artist.name}</h2>
-                <Link href={`/admin/releases/new?artistId=${artist._id}`}>
+                <Link href={`/admin/releases?add=true&artistId=${artist._id}`}>
                   <Button className="flex items-center">
                     <PlusCircle className="mr-2 h-4 w-4" />
                     Add New Release
@@ -580,7 +664,7 @@ export default function ArtistDetailPage({ params }) {
               ) : (
                 <div className="text-center py-10 border border-dashed rounded-md">
                   <p className="text-muted-foreground">No releases found for this artist</p>
-                  <Link href={`/admin/releases/new?artistId=${artist._id}`}>
+                  <Link href={`/admin/releases?add=true&artistId=${artist._id}`}>
                     <Button variant="link" className="mt-2">
                       Add the first release
                     </Button>

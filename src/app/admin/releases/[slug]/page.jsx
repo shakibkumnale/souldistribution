@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useEffect, use } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState, useEffect } from 'react';
+import { useRouter, useParams } from 'next/navigation';
 import { 
   AlertCircle, 
   ArrowLeft,
@@ -22,12 +22,11 @@ function ensureString(value) {
   return String(value);
 }
 
-export default function AdminReleaseEdit({ params }) {
+export default function AdminReleaseEdit() {
   const router = useRouter();
   const { toast } = useToast();
-  // Use React.use() to unwrap the params
-  const unwrappedParams = use(params);
-  const slug = unwrappedParams.slug;
+  const params = useParams();
+  const slug = Array.isArray(params?.slug) ? params.slug[0] : params?.slug;
   
   const [release, setRelease] = useState(null);
   const [artists, setArtists] = useState([]);
@@ -39,8 +38,8 @@ export default function AdminReleaseEdit({ params }) {
     const fetchData = async () => {
       setLoading(true);
       try {
-        // Fetch artists
-        const artistsResponse = await fetch('/api/artists');
+        // Fetch all artists so any release artist resolves by ID
+        const artistsResponse = await fetch('/api/artists?fetchAll=true');
         if (!artistsResponse.ok) {
           throw new Error('Failed to fetch artists');
         }
@@ -69,11 +68,17 @@ export default function AdminReleaseEdit({ params }) {
           }) || []
         };
         
-        // Process artists to ensure string IDs
-        const processedArtists = (artistsData.artists || []).map(artist => ({
-          ...artist,
-          _id: ensureString(artist._id)
-        }));
+        // Process artists to ensure string IDs, including any artistObjects on the release
+        const artistMap = new Map();
+        for (const artist of artistsData.artists || []) {
+          const id = ensureString(artist._id);
+          if (id) artistMap.set(id, { ...artist, _id: id });
+        }
+        for (const artist of releaseData.artistObjects || []) {
+          const id = ensureString(artist._id);
+          if (id && !artistMap.has(id)) artistMap.set(id, { ...artist, _id: id });
+        }
+        const processedArtists = [...artistMap.values()];
         
         setRelease(processedRelease);
         setArtists(processedArtists);
@@ -179,6 +184,7 @@ export default function AdminReleaseEdit({ params }) {
       ) : release ? (
         <div>
           <ReleaseForm
+            key={release._id}
             initialData={release}
             artists={artists}
             onSubmit={handleSubmit}
@@ -187,7 +193,7 @@ export default function AdminReleaseEdit({ params }) {
           <div className="mt-6 flex justify-end">
             <Button 
               type="button" 
-              onClick={() => document.getElementById('release-form').requestSubmit()} 
+              onClick={() => document.getElementById('release-form')?.requestSubmit()} 
               disabled={submitting}
               className="bg-purple-600 hover:bg-purple-700"
             >

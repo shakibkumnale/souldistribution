@@ -18,7 +18,7 @@ export async function GET(request) {
     const artist = searchParams.get('artist');
     const from = searchParams.get('from');
     const to = searchParams.get('to');
-    const limit = parseInt(searchParams.get('limit') || '200', 10);
+    const limit = parseInt(searchParams.get('limit') || '1000', 10);
     
     // Build query
     const query = {};
@@ -117,9 +117,9 @@ export async function GET(request) {
       { $sort: { _id: -1 } }
     ]);
     
-    // Get all artists who have releases with streaming data
+    // Get all artists who have releases with streaming data, summing latest/max per release (not across snapshots)
     const artistsWithData = await Artist.aggregate([
-      { 
+      {
         $lookup: {
           from: 'releases',
           localField: '_id',
@@ -127,19 +127,25 @@ export async function GET(request) {
           as: 'releases'
         }
       },
-      // Join with StreamData to find artists with stream data
+      {
+        $match: {
+          'releases': { $ne: [] }
+        }
+      },
       {
         $lookup: {
           from: 'streamdatas',
-          localField: 'releases._id',
-          foreignField: 'releaseId',
-          as: 'streamData'
+          let: { releaseIds: '$releases._id' },
+          pipeline: [
+            { $match: { $expr: { $in: ['$releaseId', '$$releaseIds'] } } },
+            { $group: { _id: '$releaseId', maxStreams: { $max: '$streams.count' } } }
+          ],
+          as: 'releaseStreams'
         }
       },
       {
         $match: {
-          'releases': { $ne: [] },
-          'streamData': { $ne: [] }  // Only artists with stream data
+          'releaseStreams': { $ne: [] }
         }
       },
       {
@@ -150,7 +156,7 @@ export async function GET(request) {
           image: 1,
           releaseCount: { $size: '$releases' },
           totalReleases: { $size: '$releases' },
-          totalStreams: { $sum: '$streamData.streams.count' }
+          totalStreams: { $sum: '$releaseStreams.maxStreams' }
         }
       },
       { $sort: { name: 1 } }

@@ -41,6 +41,7 @@ const RevenueDataSchema = new mongoose.Schema({
 
   // Primary artist from CSV (for unmatched tracks)
   primaryArtist: String,
+  featuredArtist: String,
 
   // Revenue & usage data
   quantity: {
@@ -75,11 +76,16 @@ const RevenueDataSchema = new mongoose.Schema({
   createdAt: {
     type: Date,
     default: Date.now
+  },
+  updatedAt: {
+    type: Date,
+    default: Date.now
   }
 });
 
 // Indexes for common queries
 RevenueDataSchema.index({ isrc: 1, paymentDate: 1 });
+RevenueDataSchema.index({ paymentDate: 1, isrc: 1 });
 RevenueDataSchema.index({ store: 1, country: 1 });
 RevenueDataSchema.index({ country: 1 });
 RevenueDataSchema.index({ store: 1 });

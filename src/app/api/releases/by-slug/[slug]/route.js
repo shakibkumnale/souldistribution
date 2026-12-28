@@ -50,7 +50,7 @@ function serializeData(obj) {
 export async function GET(request, { params }) {
   try {
     const { db } = await connectToDatabase();
-    const { slug } = params;
+    const { slug } = await params;
     
     if (!slug) {
       return NextResponse.json(

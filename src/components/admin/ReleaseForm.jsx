@@ -20,9 +20,8 @@ import {
   findOrCreateArtistFromSpotify
 } from '@/lib/api';
 import { generateSlug } from '@/lib/utils';
-import { AlertCircle, Loader2, Plus, RefreshCw, Music, Search, X } from 'lucide-react';
+import { AlertCircle, Loader2, Plus, RefreshCw, Search, X } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import ArtistDebugInfo from './ArtistDebugInfo';
 
 // Helper function to ensure all ObjectId instances are properly serialized
 function ensureString(value) {
@@ -41,50 +40,58 @@ function getCurrentDate() {
   return `${year}-${month}-${day}`;
 }
 
-// Hardcoded fallback credentials for client-side use only
-// This is a development workaround - in production, use proper env configuration
-const FALLBACK_SPOTIFY_CREDENTIALS = {
-  clientId: 'bfb9acc3c59546cf83af6a72b11958d1',
-  clientSecret: '8658afe86f884816ad6431d3d21f917f'
-};
+function formatDateInput(value) {
+  if (!value) return getCurrentDate();
+  const str = String(value);
+  if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.slice(0, 10);
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return getCurrentDate();
+  return parsed.toISOString().slice(0, 10);
+}
 
-export default function ReleaseForm({ initialData, artists, onSubmit, spotifyData }) {
+export default function ReleaseForm({ initialData, artists, onSubmit, spotifyData, defaultArtistIds = [] }) {
   // Process initialData to ensure all IDs are strings
   const processedInitialData = initialData ? {
     ...initialData,
     _id: ensureString(initialData._id),
-    artists: initialData.artists?.map(artist => {
+    artists: (initialData.artists || []).filter(Boolean).map(artist => {
       if (typeof artist === 'string') return artist;
       return {
         ...artist,
         _id: ensureString(artist._id)
       };
-    }) || []
+    })
   } : null;
 
   // Process artists list to ensure all IDs are strings
-  const processedArtists = artists?.map(artist => ({
-    ...artist,
-    _id: ensureString(artist._id)
-  })) || [];
+  const processedArtists = (artists || [])
+    .filter(Boolean)
+    .map(artist => ({
+      ...artist,
+      _id: ensureString(artist._id)
+    }))
+    .filter(artist => artist._id);
 
   const [formData, setFormData] = useState({
     title: initialData?.title || '',
     slug: initialData?.slug || '',
     description: initialData?.description || '',
-    releaseDate: initialData?.releaseDate || getCurrentDate(),
-    artists: [], // Store array of artist IDs instead of single artist
-    coverImage: '',
+    releaseDate: formatDateInput(initialData?.releaseDate),
+    artists:
+      (processedInitialData?.artists || []).map(a => (typeof a === 'string' ? a : ensureString(a._id))).filter(Boolean).length > 0
+        ? (processedInitialData?.artists || []).map(a => (typeof a === 'string' ? a : ensureString(a._id))).filter(Boolean)
+        : (defaultArtistIds || []).map(ensureString).filter(Boolean),
+    coverImage: initialData?.coverImage || '',
     spotifyUrl: initialData?.spotifyUrl || '',
     spotifyTrackId: initialData?.spotifyTrackId || '',
     appleMusicUrl: initialData?.appleMusicUrl || '',
     youtubeUrl: initialData?.youtubeUrl || '',
-    featured: initialData?.featured || true,
-    type: 'Single',
-    featuringArtists: [],
-    royaltyPercentage: 100,
+    featured: initialData?.featured ?? false,
+    type: initialData?.type || 'Single',
+    featuringArtists: initialData?.featuringArtists || [],
+    royaltyPercentage: initialData?.royaltyPercentage ?? 100,
     isrc: initialData?.isrc || '',
-    duration_ms: 0,
+    duration_ms: initialData?.duration_ms || 0,
     landrTrackId: initialData?.landrTrackId || '',
   });
   
@@ -96,7 +103,30 @@ export default function ReleaseForm({ initialData, artists, onSubmit, spotifyDat
   const [spotifyArtists, setSpotifyArtists] = useState([]);
   const [spotifyTrackIdInput, setSpotifyTrackIdInput] = useState('');
   const [selectedArtist, setSelectedArtist] = useState('');
+
+  // Keep artistsList synced if parent fetches artists asynchronously
+  useEffect(() => {
+    const incoming = (artists || [])
+      .filter(Boolean)
+      .map(a => ({ ...a, _id: ensureString(a._id) }))
+      .filter(a => a._id);
+    if (incoming.length > 0) {
+      setArtistsList(prev => {
+        const merged = new Map(prev.map(a => [ensureString(a._id), a]));
+        for (const a of incoming) merged.set(a._id, a);
+        return [...merged.values()];
+      });
+    }
+  }, [artists]);
   
+  // Prefill defaultArtistIds when adding a release from an artist page
+  useEffect(() => {
+    if (!initialData && Array.isArray(defaultArtistIds) && defaultArtistIds.length > 0) {
+      const normalized = defaultArtistIds.map(ensureString).filter(Boolean);
+      setFormData(prev => (prev.artists.length === 0 ? { ...prev, artists: normalized } : prev));
+    }
+  }, [initialData, defaultArtistIds]);
+
   // Add effect to process spotifyData if provided as prop
   useEffect(() => {
     if (spotifyData && Object.keys(spotifyData).length > 0 && spotifyData.id) {
@@ -689,9 +719,9 @@ export default function ReleaseForm({ initialData, artists, onSubmit, spotifyDat
                   <SelectValue placeholder="Select artist" />
                 </SelectTrigger>
                 <SelectContent>
-                  {artistsList.map((artist) => (
+                  {artistsList.filter(a => ensureString(a._id)).map((artist) => (
                     <SelectItem key={ensureString(artist._id)} value={ensureString(artist._id)}>
-                      {artist.name}
+                      {artist.name || 'Unnamed Artist'}
                     </SelectItem>
                   ))}
                 </SelectContent>

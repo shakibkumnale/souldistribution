@@ -1,10 +1,10 @@
 // Inspired by react-hot-toast library
 import * as React from "react"
 
-import { Toast, ToastTitle, ToastDescription, ToastProvider, ToastViewport } from "@/components/ui/toast"
+import { Toast, ToastTitle, ToastDescription, ToastClose, ToastProvider, ToastViewport } from "@/components/ui/toast"
 
 const TOAST_LIMIT = 1
-const TOAST_REMOVE_DELAY = 1000000
+const TOAST_REMOVE_DELAY = 4500
 
 export const toastActionTypes = {
   ADD_TOAST: "ADD_TOAST",
@@ -57,8 +57,6 @@ export const reducer = (state, action) => {
     case toastActionTypes.DISMISS_TOAST: {
       const { toastId } = action.payload
 
-      // ! Side effects ! - This could be extracted into a dismissToast() action,
-      // but I'll keep it here for simplicity
       if (toastId) {
         addToRemoveQueue(toastId)
       } else {
@@ -110,21 +108,22 @@ function toast({
   title,
   description,
   action,
+  duration = 4500,
   ...props
 }) {
   const id = genId()
 
-  const update = (props) =>
+  const update = (nextProps) =>
     dispatch({
       type: toastActionTypes.UPDATE_TOAST,
       payload: {
         id,
-        toast: { ...props },
+        toast: { ...nextProps },
       },
     })
-  const dismiss = () => dispatch({ 
-    type: toastActionTypes.DISMISS_TOAST, 
-    payload: { toastId: id } 
+  const dismiss = () => dispatch({
+    type: toastActionTypes.DISMISS_TOAST,
+    payload: { toastId: id }
   })
 
   dispatch({
@@ -135,9 +134,17 @@ function toast({
       title,
       description,
       action,
+      duration,
+      onOpenChange: (open) => {
+        if (!open) dismiss()
+      },
       ...props,
     },
   })
+
+  if (duration > 0 && duration !== Infinity) {
+    setTimeout(dismiss, duration)
+  }
 
   return {
     id,
@@ -157,7 +164,7 @@ function useToast() {
         listeners.splice(index, 1)
       }
     }
-  }, [state])
+  }, [])
 
   return {
     ...state,
@@ -173,17 +180,18 @@ export function Toaster() {
   const { toasts } = useToast()
 
   return (
-    <ToastProvider>
+    <ToastProvider duration={4500}>
       {toasts.map(function ({ id, title, description, action, ...props }) {
         return (
           <Toast key={id} {...props}>
-            <div className="grid gap-1">
+            <div className="grid gap-1 pr-4">
               {title && <ToastTitle>{title}</ToastTitle>}
               {description && (
                 <ToastDescription>{description}</ToastDescription>
               )}
             </div>
             {action}
+            <ToastClose />
           </Toast>
         )
       })}
@@ -192,4 +200,4 @@ export function Toaster() {
   )
 }
 
-export { useToast, toast } 
+export { useToast, toast }

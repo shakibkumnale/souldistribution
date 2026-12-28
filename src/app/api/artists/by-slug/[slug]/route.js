@@ -5,7 +5,7 @@ import Artist from '@/models/Artist';
 export async function GET(request, { params }) {
   try {
     await connectToDatabase();
-    const { slug } = params;
+    const { slug } = await params;
     
     const artist = await Artist.findOne({ slug });
     

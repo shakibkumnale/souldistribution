@@ -86,14 +86,10 @@ export async function GET(request) {
 
       const revenueIndex = {};
       for (const row of revenueAgg) {
-        const key = row._id.releaseId ? row._id.releaseId.toString() : `isrc:${row._id.isrc}`;
+        const key = row._id.releaseId ? row._id.releaseId.toString() : `isrc:${(row._id.isrc || '').toUpperCase()}`;
         if (!revenueIndex[key]) revenueIndex[key] = {};
         revenueIndex[key][row._id.store] = (revenueIndex[key][row._id.store] || 0) + row.netEarnings;
       }
-
-      const allReleaseDocs = await Release.find({ _id: { $in: allReleaseIds } }).select('_id isrc').lean();
-      const releaseIsrcMap = {};
-      for (const r of allReleaseDocs) { if (r.isrc) releaseIsrcMap[r.isrc] = r._id.toString(); }
 
       const artistSummaries = artists.map(artist => {
         const info = artistReleaseMap[artist._id.toString()] || { releaseIds: [], isrcList: [] };
@@ -105,11 +101,8 @@ export async function GET(request) {
           if (r) { for (const [s, amt] of Object.entries(r)) { platformMap[s] = (platformMap[s] || 0) + amt; totalNetEarnings += amt; } }
         }
         for (const isrcVal of info.isrcList) {
-          const ridStr = releaseIsrcMap[isrcVal];
-          if (!ridStr) {
-            const r = revenueIndex[`isrc:${isrcVal}`];
-            if (r) { for (const [s, amt] of Object.entries(r)) { platformMap[s] = (platformMap[s] || 0) + amt; totalNetEarnings += amt; } }
-          }
+          const r = revenueIndex[`isrc:${isrcVal.toUpperCase()}`];
+          if (r) { for (const [s, amt] of Object.entries(r)) { platformMap[s] = (platformMap[s] || 0) + amt; totalNetEarnings += amt; } }
         }
 
         const platformBreakdown = Object.entries(platformMap).map(([store, netEarnings]) => ({ store, netEarnings })).sort((a, b) => b.netEarnings - a.netEarnings);

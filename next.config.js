@@ -1,7 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   images: {
-    domains: ['i.scdn.co', 'placehold.co'], // Allow images from Spotify's CDN and placehold.co
+    domains: ['i.scdn.co', 'image-cdn-ak.spotifycdn.com', 'placehold.co', 'cdn-images.dzcdn.net', 'e-cdns-images.dzcdn.net', 'is1-ssl.mzstatic.com'],
     remotePatterns: [
       {
         protocol: 'https',
@@ -11,7 +11,25 @@ const nextConfig = {
       },
       {
         protocol: 'https',
+        hostname: '**.spotifycdn.com',
+        port: '',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
         hostname: 'placehold.co',
+        port: '',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: '**.dzcdn.net',
+        port: '',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: '**.mzstatic.com',
         port: '',
         pathname: '/**',
       },

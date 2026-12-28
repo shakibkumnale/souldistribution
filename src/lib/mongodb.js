@@ -12,8 +12,6 @@ const options = {
   serverSelectionTimeoutMS: 30000, // 30 seconds
   socketTimeoutMS: 30000, // 30 seconds
   connectTimeoutMS: 30000, // 30 seconds
-  useNewUrlParser: true,
-  useUnifiedTopology: true,
 };
 
 let cached = global.mongodb;

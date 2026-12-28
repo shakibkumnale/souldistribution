@@ -1,16 +1,16 @@
 // src/components/admin/ArtistForm.jsx
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
-import { PlusCircle, XCircle, Music, Youtube } from 'lucide-react';
+import { PlusCircle, XCircle, Music, Youtube, RefreshCw, Loader2 } from 'lucide-react';
 import { generateSlug } from '@/lib/utils';
 
-export default function ArtistForm({ initialData, onSubmit }) {
+export default function ArtistForm({ initialData, onSubmit, onCancel = null }) {
   const [formData, setFormData] = useState({
     name: initialData?.name || '',
     slug: initialData?.slug || '',
@@ -24,12 +24,65 @@ export default function ArtistForm({ initialData, onSubmit }) {
     youtubeVideos: initialData?.youtubeVideos || [],
     instagramUrl: initialData?.instagramUrl || '',
     isVerified: initialData?.isVerified || false,
-    featured: initialData?.featured || true,
+    featured: initialData?.featured ?? false,
   });
-  
+
   const [isLoading, setIsLoading] = useState(false);
+  const [fetchingMeta, setFetchingMeta] = useState(false);
+  const [metaMessage, setMetaMessage] = useState('');
   const [newPlaylist, setNewPlaylist] = useState({ title: '', description: '', playlistId: '', coverImage: '' });
   const [newVideo, setNewVideo] = useState({ title: '', videoId: '', thumbnail: '' });
+
+  useEffect(() => {
+    if (!initialData) return;
+    setFormData({
+      name: initialData.name || '',
+      slug: initialData.slug || '',
+      bio: initialData.bio || '',
+      image: initialData.image || '',
+      spotifyUrl: initialData.spotifyUrl || '',
+      spotifyArtistId: initialData.spotifyArtistId || '',
+      spotifyPlaylists: initialData.spotifyPlaylists || [],
+      youtubeUrl: initialData.youtubeUrl || '',
+      youtubeChannelId: initialData.youtubeChannelId || '',
+      youtubeVideos: initialData.youtubeVideos || [],
+      instagramUrl: initialData.instagramUrl || '',
+      isVerified: initialData.isVerified || false,
+      featured: initialData.featured ?? false,
+    });
+  }, [initialData]);
+
+  const handleFetchMetadata = async () => {
+    setFetchingMeta(true);
+    setMetaMessage('');
+    try {
+      const qs = new URLSearchParams({
+        artistId: formData.spotifyArtistId || '',
+        dbArtistId: initialData?._id || '',
+        name: formData.name || '',
+      });
+      const res = await fetch(`/api/spotify?${qs.toString()}`);
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.error || 'Failed to fetch artist metadata');
+      const a = d.artist || {};
+      const nextImg = a.images?.[0]?.url || '';
+      setFormData(prev => ({
+        ...prev,
+        name: a.name || prev.name,
+        slug: prev.slug || generateSlug(a.name || prev.name),
+        spotifyUrl: a.external_urls?.spotify || prev.spotifyUrl,
+        spotifyArtistId: a.id || prev.spotifyArtistId,
+        image: nextImg || prev.image,
+      }));
+      setMetaMessage(
+        `Fetched via ${d.source || 'spotify'} (Followers: ${typeof a.followers?.total === 'number' ? a.followers.total.toLocaleString() : 'N/A'})`
+      );
+    } catch (err) {
+      setMetaMessage(err.message);
+    } finally {
+      setFetchingMeta(false);
+    }
+  };
   
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -169,13 +222,25 @@ export default function ArtistForm({ initialData, onSubmit }) {
         
         <div className="space-y-2">
           <Label htmlFor="spotifyArtistId">Spotify Artist ID</Label>
-          <Input
-            id="spotifyArtistId"
-            name="spotifyArtistId"
-            value={formData.spotifyArtistId}
-            onChange={handleChange}
-            placeholder="Enter Spotify Artist ID"
-          />
+          <div className="flex gap-2">
+            <Input
+              id="spotifyArtistId"
+              name="spotifyArtistId"
+              value={formData.spotifyArtistId}
+              onChange={handleChange}
+              placeholder="Enter Spotify Artist ID"
+            />
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={handleFetchMetadata}
+              disabled={fetchingMeta || (!formData.spotifyArtistId && !initialData?._id)}
+              title="Fetch latest metadata from Spotify / uploaded releases"
+            >
+              {fetchingMeta ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+            </Button>
+          </div>
+          {metaMessage && <p className="text-xs text-purple-300">{metaMessage}</p>}
         </div>
         
         <div className="space-y-2">
@@ -392,7 +457,7 @@ export default function ArtistForm({ initialData, onSubmit }) {
       </div>
       
       <div className="flex justify-end space-x-4">
-        <Button type="button" variant="outline" disabled={isLoading}>
+        <Button type="button" variant="outline" disabled={isLoading} onClick={() => onCancel && onCancel()}>
           Cancel
         </Button>
         <Button type="submit" disabled={isLoading}>

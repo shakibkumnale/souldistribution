@@ -27,8 +27,18 @@ const StreamDataSchema = new mongoose.Schema({
     change: Number,
     changePercentage: Number,
   },
+  views: {
+    count: Number,
+    percentage: Number,
+    change: Number,
+    changePercentage: Number,
+  },
   reportFile: String,
   createdAt: {
+    type: Date,
+    default: Date.now,
+  },
+  updatedAt: {
     type: Date,
     default: Date.now,
   },

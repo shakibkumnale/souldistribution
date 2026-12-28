@@ -7,7 +7,7 @@ import Artist from '@/models/Artist';
  * Retrieve an artist by their Spotify ID
  */
 export async function GET(request, { params }) {
-  const { spotifyId } = params;
+  const { spotifyId } = await params;
   
   if (!spotifyId) {
     return NextResponse.json(

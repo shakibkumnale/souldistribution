@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/db';
 import Artist from '@/models/Artist';
 import Release from '@/models/Release';
+import StreamData from '@/models/StreamData';
 
 export async function GET() {
   try {
@@ -14,7 +15,7 @@ export async function GET() {
     };
     
     // Use Promise.all to run queries in parallel
-    const [totalArtists, totalReleases, planCounts, popularArtists] = await Promise.allSettled([
+    const [totalArtists, totalReleases, planCounts, popularArtists, streamAgg] = await Promise.allSettled([
       // Count total artists
       Artist.countDocuments().maxTimeMS(30000),
       
@@ -34,15 +35,19 @@ export async function GET() {
         .sort({ 'spotifyData.followers': -1 })
         .select('name slug image spotifyData.followers spotifyData.images')
         .lean()
-        .maxTimeMS(30000)
+        .maxTimeMS(30000),
+
+      // Real total streams (latest/max per release)
+      StreamData.aggregate([
+        { $group: { _id: '$releaseId', maxStreams: { $max: '$streams.count' } } },
+        { $group: { _id: null, totalStreams: { $sum: '$maxStreams' } } }
+      ]).option({ maxTimeMS: 30000 })
     ]);
 
     // Extract values or use defaults for failed promises
     const artistCount = totalArtists.status === 'fulfilled' ? totalArtists.value : 0;
     const releaseCount = totalReleases.status === 'fulfilled' ? totalReleases.value : 0;
-    
-    // Mock some statistics (these don't hit the database)
-    const totalStreams = 25000;
+    const totalStreams = streamAgg.status === 'fulfilled' ? (streamAgg.value?.[0]?.totalStreams || 0) : 0;
     const growthRate = 15;
     
     // Process plan counts

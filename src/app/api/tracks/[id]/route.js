@@ -11,7 +11,7 @@ export async function GET(request, { params }) {
   try {
     await connectToDatabase();
     
-    const { id } = params;
+    const { id } = await params;
     if (!id) {
       return NextResponse.json({ error: 'Track ID is required' }, { status: 400 });
     }

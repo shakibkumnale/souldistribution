@@ -36,11 +36,22 @@ const ReleaseSchema = new mongoose.Schema({
     required: [true, 'Please provide release date'],
   },
   spotifyUrl: String,
-  spotifyTrackId: String,
+  spotifyTrackId: {
+    type: String,
+    index: true,
+  },
   spotifyAlbumId: String,
-  landrTrackId: String,
+  landrTrackId: {
+    type: String,
+    index: true,
+  },
+  landrTitle: String,
+  upc: String,
   duration_ms: Number,
-  isrc: String,
+  isrc: {
+    type: String,
+    index: true,
+  },
   popularity: Number,
   appleMusicUrl: String,
   youtubeUrl: String,
@@ -59,10 +70,29 @@ const ReleaseSchema = new mongoose.Schema({
     enum: ['Single', 'EP', 'Album'],
     default: 'Single',
   },
+  metadataSource: {
+    type: String,
+    enum: ['manual', 'spotify', 'deezer', 'itunes', 'csv_fallback'],
+    default: 'manual',
+  },
+  needsSpotifySync: {
+    type: Boolean,
+    default: false,
+    index: true,
+  },
   createdAt: {
     type: Date,
     default: Date.now,
   },
+  updatedAt: {
+    type: Date,
+    default: Date.now,
+  },
+});
+
+ReleaseSchema.pre('save', function(next) {
+  this.updatedAt = new Date();
+  next();
 });
 
 export default mongoose.models.Release || mongoose.model('Release', ReleaseSchema);

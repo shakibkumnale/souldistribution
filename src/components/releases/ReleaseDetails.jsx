@@ -117,7 +117,7 @@ export default function ReleaseDetails({ release, moreReleases = [] }) {
               <div className="flex flex-wrap gap-3">
                 {release.spotifyUrl && (
                   <Link 
-                    href={`https://open.spotify.com/track/${release.spotifyUrl}`} 
+                    href={release.spotifyUrl.startsWith('http') ? release.spotifyUrl : `https://open.spotify.com/track/${release.spotifyUrl}`} 
                     target="_blank" 
                     className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-green-400 bg-green-950 rounded-full hover:bg-green-900 transition-colors"
                   >

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/db';
 import Artist from '@/models/Artist';
-import { withDbCache, generateDbCacheKey } from '@/lib/db-cache';
+import { withDbCache, generateDbCacheKey, invalidateDbCacheByPattern } from '@/lib/db-cache';
 
 // Cache individual artist data for 10 minutes
 export const revalidate = 600;
@@ -10,7 +10,7 @@ export const revalidate = 600;
 export async function DELETE(request, { params }) {
   try {
     await connectToDatabase();
-    const { id } = params;
+    const { id } = await params;
     
     const artist = await Artist.findByIdAndDelete(id);
     
@@ -20,6 +20,7 @@ export async function DELETE(request, { params }) {
         { status: 404 }
       );
     }
+    invalidateDbCacheByPattern(/^artists:/);
     
     // Set no-cache headers for mutations
     const response = NextResponse.json({ success: true });
@@ -39,7 +40,7 @@ export async function DELETE(request, { params }) {
 export async function PUT(request, { params }) {
   try {
     await connectToDatabase();
-    const { id } = params;
+    const { id } = await params;
     const data = await request.json();
     
     // Ensure each plan has a price if not already set
@@ -67,6 +68,7 @@ export async function PUT(request, { params }) {
         { status: 404 }
       );
     }
+    invalidateDbCacheByPattern(/^artists:/);
     
     // Set cache control headers to no-store for mutations
     const response = NextResponse.json(artist);
@@ -99,17 +101,21 @@ export async function PUT(request, { params }) {
 export async function GET(request, { params }) {
   try {
     await connectToDatabase();
-    const { id } = params;
-    
-    // Cache key based on ID
-    const cacheKey = generateDbCacheKey('artists', { _id: id });
-    
-    // Fetch with cache
-    const artist = await withDbCache(
-      cacheKey,
-      () => Artist.findById(id),
-      { ttl: 10 * 60 * 1000 } // 10 minutes TTL
-    );
+    const { id } = await params;
+    const { searchParams } = new URL(request.url);
+    const fresh = searchParams.get('fresh') === 'true';
+
+    let artist;
+    if (fresh) {
+      artist = await Artist.findById(id).lean();
+    } else {
+      const cacheKey = generateDbCacheKey('artists', { _id: id });
+      artist = await withDbCache(
+        cacheKey,
+        () => Artist.findById(id),
+        { ttl: 10 * 60 * 1000 }
+      );
+    }
     
     if (!artist) {
       return NextResponse.json(
@@ -122,7 +128,7 @@ export async function GET(request, { params }) {
     const response = NextResponse.json(artist);
     response.headers.set(
       'Cache-Control',
-      'public, s-maxage=600, stale-while-revalidate=1200'
+      fresh ? 'no-store, max-age=0' : 'public, s-maxage=600, stale-while-revalidate=1200'
     );
     
     return response;

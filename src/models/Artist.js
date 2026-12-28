@@ -6,6 +6,7 @@ const ArtistSchema = new mongoose.Schema({
     type: String,
     required: [true, 'Please provide the artist name'],
     trim: true,
+    index: true,
   },
   slug: {
     type: String,
@@ -23,7 +24,32 @@ const ArtistSchema = new mongoose.Schema({
     required: [true, 'Please provide artist image'],
   },
   spotifyUrl: String,
-  spotifyArtistId: String,
+  spotifyArtistId: {
+    type: String,
+    index: true,
+  },
+  deezerArtistId: {
+    type: String,
+    index: true,
+  },
+  deezerUrl: String,
+  needsSpotifySync: {
+    type: Boolean,
+    default: false,
+    index: true,
+  },
+  metadataSource: {
+    type: String,
+    default: '',
+  },
+  lastMetadataFetchAt: {
+    type: Date,
+    default: null,
+  },
+  followersLastFetchedAt: {
+    type: Date,
+    default: null,
+  },
   spotifyData: {
     followers: Number,
     genres: [String],

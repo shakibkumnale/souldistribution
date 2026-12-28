@@ -150,7 +150,7 @@ export function invalidateCache(endpoint, params = {}) {
 }
 
 // Fetch data from Spotify API with automatic token handling
-export async function fetchFromSpotify(endpoint, token = null) {
+export async function fetchFromSpotify(endpoint, token = null, retried = false) {
     try {
       // If token is not provided, get it from the auth utility
       if (!token) {
@@ -165,15 +165,16 @@ export async function fetchFromSpotify(endpoint, token = null) {
       });
   
       if (!response.ok) {
-        // If unauthorized (401), the token might be invalid
-        if (response.status === 401) {
+        // Retry once after refreshing the token if 401; stop if retry also fails
+        if (response.status === 401 && !retried) {
           console.log('Spotify token expired, refreshing...');
-          // Refresh the token and try again
           const newToken = await refreshSpotifyToken();
-          return fetchFromSpotify(endpoint, newToken);
+          return fetchFromSpotify(endpoint, newToken, true);
         }
-        
-        throw new Error(`Spotify API error: ${response.status}`);
+
+        let detail = '';
+        try { detail = await response.text(); } catch {}
+        throw new Error(`Spotify API error: ${response.status}${detail ? ` - ${detail.slice(0, 160)}` : ''}`);
       }
   
       return await response.json();
@@ -330,23 +331,9 @@ export async function fetchArtistAlbums(artistId, token = null, limit = 10) {
  */
 export async function fetchTrackFromSpotify(trackId, token = null) {
   try {
-    // Check if Spotify credentials are configured
-    let clientId = process.env.SPOTIFY_CLIENT_ID;
-    let clientSecret = process.env.SPOTIFY_CLIENT_SECRET;
+    const clientId = process.env.SPOTIFY_CLIENT_ID;
+    const clientSecret = process.env.SPOTIFY_CLIENT_SECRET;
 
-    // For development only: fallback to hardcoded values if env vars are missing
-    if (!clientId || !clientSecret) {
-      console.warn('WARNING: Using hardcoded fallback Spotify credentials. This should NOT be used in production!');
-      
-      // Fallback development-only credentials
-      clientId = 'bfb9acc3c59546cf83af6a72b11958d1';
-      clientSecret = '8658afe86f884816ad6431d3d21f917f';
-      
-      // Still log the error to make it clear there's a configuration issue
-      console.error('Environment variables SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET should be properly configured.');
-    }
-
-    // In case both env vars and fallbacks are missing (shouldn't happen with our fallbacks)
     if (!clientId || !clientSecret) {
       throw new Error('Spotify client ID or client secret not configured. Please check your environment variables.');
     }
