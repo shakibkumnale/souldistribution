@@ -210,11 +210,10 @@ export default function RevenueCalculator() {
                 key={val}
                 type="button"
                 onClick={() => handleStreamsChange(val)}
-                className={`rounded-full px-3.5 py-1 text-xs font-semibold transition-all active:scale-95 ${
-                  monthlyStreams === val
-                    ? 'bg-[var(--cb-pill)] text-[var(--cb-on-pill)]'
-                    : 'bg-[var(--cb-well)] cb-muted hover:text-[var(--cb-text)]'
-                }`}
+                className={`rounded-full px-3.5 py-1 text-xs font-semibold transition-all active:scale-95 ${monthlyStreams === val
+                  ? 'bg-[var(--cb-pill)] text-[var(--cb-on-pill)]'
+                  : 'bg-[var(--cb-well)] cb-muted hover:text-[var(--cb-text)]'
+                  }`}
               >
                 {val >= 1_000_000 ? `${val / 1_000_000}M` : `${val / 1000}K`}
               </button>

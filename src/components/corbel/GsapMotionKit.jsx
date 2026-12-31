@@ -916,9 +916,8 @@ export function GsapVelocityRange({
         onPointerCancel={handlePointerUp}
         onPointerEnter={() => setHovered(true)}
         onPointerLeave={() => setHovered(false)}
-        className={`relative flex touch-none items-center cursor-grab active:cursor-grabbing ${
-          compact ? 'h-9 pt-2' : 'h-12 pt-3'
-        }`}
+        className={`relative flex touch-none items-center cursor-grab active:cursor-grabbing ${compact ? 'h-9 pt-2' : 'h-12 pt-3'
+          }`}
       >
         {/* Native range input for full keyboard & screen-reader accessibility */}
         <input
@@ -946,9 +945,8 @@ export function GsapVelocityRange({
           >
             <div
               ref={bubblePillRef}
-              className={`origin-bottom whitespace-nowrap rounded-full bg-[var(--cb-pill)] px-2.5 py-1 text-[11px] font-bold tabular-nums text-[var(--cb-on-pill)] shadow-[0_8px_20px_rgba(0,0,0,0.22)] transition-opacity duration-200 will-change-transform ${
-                dragging || hovered ? 'opacity-100' : 'opacity-0'
-              }`}
+              className={`origin-bottom whitespace-nowrap rounded-full bg-[var(--cb-pill)] px-2.5 py-1 text-[11px] font-bold tabular-nums text-[var(--cb-on-pill)] shadow-[0_8px_20px_rgba(0,0,0,0.22)] transition-opacity duration-200 will-change-transform ${dragging || hovered ? 'opacity-100' : 'opacity-0'
+                }`}
             >
               {displayBubble}
             </div>
@@ -956,9 +954,8 @@ export function GsapVelocityRange({
 
           {/* Track Background */}
           <div
-            className={`relative w-full overflow-hidden rounded-full bg-[var(--cb-well)] shadow-[inset_0_1px_2px_rgba(0,0,0,0.12)] ${
-              compact ? 'h-2' : 'h-2.5'
-            }`}
+            className={`relative w-full overflow-hidden rounded-full bg-[var(--cb-well)] shadow-[inset_0_1px_2px_rgba(0,0,0,0.12)] ${compact ? 'h-2' : 'h-2.5'
+              }`}
           >
             <div
               ref={fillRef}
@@ -976,13 +973,11 @@ export function GsapVelocityRange({
           >
             <div
               ref={thumbCoreRef}
-              className={`rounded-full border-2 border-[var(--cb-surface)] bg-[var(--cb-pill)] shadow-[0_4px_14px_rgba(0,0,0,0.28)] transition-shadow duration-200 will-change-transform ${
-                compact ? 'h-5 w-5' : 'h-6 w-6'
-              } ${
-                dragging
+              className={`rounded-full border-2 border-[var(--cb-surface)] bg-[var(--cb-pill)] shadow-[0_4px_14px_rgba(0,0,0,0.28)] transition-shadow duration-200 will-change-transform ${compact ? 'h-5 w-5' : 'h-6 w-6'
+                } ${dragging
                   ? 'shadow-[0_0_0_6px_rgba(128,128,128,0.2),0_8px_20px_rgba(0,0,0,0.32)]'
                   : 'group-hover:shadow-[0_0_0_4px_rgba(128,128,128,0.14)]'
-              }`}
+                }`}
             />
           </div>
         </div>
@@ -996,9 +991,8 @@ export function GsapVelocityRange({
               key={t.value}
               type="button"
               onClick={() => onChange?.(t.value)}
-              className={`rounded px-1 py-0.5 transition-colors hover:text-[var(--cb-text)] ${
-                value === t.value ? 'font-bold text-[var(--cb-text)]' : ''
-              }`}
+              className={`rounded px-1 py-0.5 transition-colors hover:text-[var(--cb-text)] ${value === t.value ? 'font-bold text-[var(--cb-text)]' : ''
+                }`}
             >
               {t.label}
             </button>
