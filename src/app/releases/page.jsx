@@ -9,7 +9,7 @@ export const revalidate = 3600;
 // Add metadata for the releases page
 export const metadata = {
   title: 'Music Releases | Soul Distribution',
-  description: 'Discover the latest music releases from independent artists on Soul Distribution. Stream new songs and albums distributed across major platforms like Spotify, Apple Music, and more.',
+  description: 'Stream the latest singles, EPs, and albums from independent artists on Soul Distribution across Spotify, Apple Music, and YouTube Music.',
   keywords: ['music releases', 'new music', 'independent artists', 'streaming music', 'latest songs'],
   alternates: {
     canonical: 'https://souldistribution.in/releases',
@@ -85,6 +85,7 @@ export default async function ReleasesPage() {
         </p>
       </div>
 
+      <h2 className="sr-only">Releases Catalog</h2>
       <Suspense fallback={<div className="cb-pane p-8 text-center cb-muted">Loading releases...</div>}>
         <ReleasesGrid releases={releases} columns={5} enableFiltering={true} enableSorting={true} />
       </Suspense>

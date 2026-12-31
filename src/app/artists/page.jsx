@@ -9,7 +9,7 @@ export const revalidate = 3600;
 // Add metadata for the artists page
 export const metadata = {
   title: 'Independent Artists | Soul Distribution',
-  description: 'Discover independent artists from around the world on Soul Distribution. Our roster features talented musicians across all genres distributing their music globally.',
+  description: 'Explore independent artists, rappers, and producers on Soul Distribution releasing music across Spotify, Apple Music, and 150+ global platforms.',
   keywords: ['independent artists', 'music artists', 'musician roster', 'new talent', 'unsigned artists'],
   alternates: {
     canonical: 'https://souldistribution.in/artists',

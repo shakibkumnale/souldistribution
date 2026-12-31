@@ -131,3 +131,16 @@ export function buildSeoReleaseDescription({
 
   return templates[pick];
 }
+
+/**
+ * Cleanly caps HTML meta descriptions at <=maxLen characters on a word boundary
+ * while preserving the full bio/description on the visible page.
+ */
+export function truncateMetaDescription(text, maxLen = 155) {
+  const clean = String(text || '').replace(/\s+/g, ' ').trim();
+  if (clean.length <= maxLen) return clean;
+  const slice = clean.slice(0, maxLen - 1);
+  const lastSpace = slice.lastIndexOf(' ');
+  const cut = lastSpace > maxLen * 0.65 ? slice.slice(0, lastSpace) : slice;
+  return `${cut.replace(/[,;:\-–—\s]+$/, '')}…`;
+}

@@ -92,6 +92,8 @@ export default function ReleaseAnalyticsPage() {
                 <img
                   src={release.coverImage}
                   alt={release.title}
+                  width={80}
+                  height={80}
                   className="h-20 w-20 rounded-2xl border border-[var(--cb-line)] object-cover"
                 />
               ) : null}

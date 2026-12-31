@@ -3,6 +3,7 @@ import connectToDatabase from '@/lib/db';
 import Artist from '@/models/Artist';
 import ArtistProfile from '@/components/artists/ArtistProfile';
 import { getPublicArtistBySlug } from '@/lib/public-queries';
+import { truncateMetaDescription } from '@/lib/seo-copy';
 import { FullPageError } from '@/components/ui/ErrorDisplay';
 
 export const revalidate = 3600;
@@ -51,11 +52,12 @@ export async function generateMetadata({ params }) {
   const canonicalUrl = `${baseUrl}/artists/${slug}`;
   const ogImageUrl = `${baseUrl}/api/og/artist?slug=${slug}`;
 
-  const description = artist.bio?.trim()
+  const rawDescription = artist.bio?.trim()
     ? artist.bio.trim()
     : trackTitles
       ? `Listen to ${artist.name} (${genreText}) on Soul Distribution. Stream ${trackTitles} and explore official releases across Spotify, Apple Music, and YouTube.`
       : `${artist.name} (${genreText}) — official artist profile and music catalog distributed worldwide through Soul Distribution.`;
+  const description = truncateMetaDescription(rawDescription, 155);
 
   const title = genres.length > 0
     ? `${artist.name} (${genres[0]}) | Soul Distribution`

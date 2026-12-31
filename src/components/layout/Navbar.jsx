@@ -23,6 +23,9 @@ const PRIMARY_LINKS = [
 ];
 
 const MORE_LINKS = [
+  { href: '/compare', label: 'Compare Distributors' },
+  { href: '/calculator', label: 'Royalty Calculator' },
+  { href: '/guides', label: 'Artist Guides' },
   { href: '/about', label: 'About Us' },
   { href: '/contact', label: 'Contact' },
   { href: '/terms', label: 'Terms' },

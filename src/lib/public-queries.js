@@ -170,25 +170,28 @@ const getReleaseBySlugCached = (slug) =>
       if (!release) return null;
 
       const primaryArtist = release.artists?.[0] || null;
-      let moreReleases = [];
-      if (primaryArtist?._id) {
-        moreReleases = await Release.find({
-          artists: primaryArtist._id,
-          _id: { $ne: release._id },
-        })
-          .select('title slug coverImage releaseDate type artists popularity')
-          .sort({ releaseDate: -1 })
-          .limit(4)
-          .populate('artists', PUBLIC_ARTIST_REF_SELECT)
-          .lean();
-      }
+      const [duplicateTitleCount, moreReleases] = await Promise.all([
+        Release.countDocuments({ title: release.title }),
+        primaryArtist?._id
+          ? Release.find({
+              artists: primaryArtist._id,
+              _id: { $ne: release._id },
+            })
+              .select('title slug coverImage releaseDate type artists popularity')
+              .sort({ releaseDate: -1 })
+              .limit(4)
+              .populate('artists', PUBLIC_ARTIST_REF_SELECT)
+              .lean()
+          : Promise.resolve([]),
+      ]);
 
       return {
         release: serializeMongoDB(release),
         moreReleases: serializeMongoDB(moreReleases),
+        hasDuplicateTitle: duplicateTitleCount > 1,
       };
     },
-    [`public-release-by-slug-v1-${slug}`],
+    [`public-release-by-slug-v2-${slug}`],
     {
       revalidate: 3600,
       tags: [CACHE_TAGS.releases, CACHE_TAGS.release(slug)],

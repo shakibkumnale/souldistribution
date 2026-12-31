@@ -256,13 +256,17 @@ export default function ArtistProfile({ artist, releases = [] }) {
       <div className="cb-pane p-5 sm:p-6">
         {activeTab === 'releases' ? (
           releasesArray.length > 0 ? (
-            viewMode === 'grid' ? (
-              <ReleasesGrid releases={releasesArray} />
-            ) : (
-              <PublicReleasesTable releases={releasesArray} />
-            )
+            <>
+              <h2 className="sr-only">Releases</h2>
+              {viewMode === 'grid' ? (
+                <ReleasesGrid releases={releasesArray} />
+              ) : (
+                <PublicReleasesTable releases={releasesArray} />
+              )}
+            </>
           ) : (
             <div className="py-12 text-center cb-muted">
+              <h2 className="sr-only">Releases</h2>
               <Music className="mx-auto mb-3 h-12 w-12 opacity-50" aria-hidden="true" />
               <p className="text-lg font-medium">No releases yet.</p>
               <p className="cb-faint mt-1 text-sm">Check back soon for new music from this artist.</p>

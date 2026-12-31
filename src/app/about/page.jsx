@@ -22,9 +22,9 @@ export const viewport = {
 };
 
 export const metadata = {
-  title: 'About Us | Soul Distribution',
+  title: 'About Soul Distribution — Built by Independent Artists',
   description:
-    'Learn about Soul Distribution, our mission, and how we help artists distribute their music globally.',
+    'Founded by independent artists in 2022, Soul Distribution delivers music to 150+ global platforms with transparent plans and direct artist support.',
   alternates: {
     canonical: 'https://souldistribution.in/about',
   },
@@ -92,8 +92,32 @@ const team = [
 ];
 
 export default function AboutPage() {
+  const aboutJsonLd = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'AboutPage',
+        name: 'About Soul Distribution',
+        url: 'https://souldistribution.in/about',
+        description:
+          'Founded by independent artists Shakib, Shaikh, and JD Soul in 2022, Soul Distribution helps musicians release music globally across 150+ platforms.',
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://souldistribution.in' },
+          { '@type': 'ListItem', position: 2, name: 'About', item: 'https://souldistribution.in/about' },
+        ],
+      },
+    ],
+  };
+
   return (
     <div className="px-4 py-6 sm:px-6 lg:px-8">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(aboutJsonLd) }}
+      />
       <div className="mx-auto max-w-7xl space-y-10">
         {/* Hero Section */}
         <section className="relative rounded-[24px] overflow-hidden cb-ocean min-h-[340px] flex items-center">

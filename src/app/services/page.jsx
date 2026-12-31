@@ -1,6 +1,18 @@
+import Link from 'next/link';
+import { ArrowRight, Calendar } from 'lucide-react';
 import PlansSection from '@/components/services/PlansSection';
 import PlansComparison from '@/components/services/PlansComparison';
 import FeatureList from '@/components/services/FeatureList';
+import {
+  ConfirmedPoliciesSummary,
+  PendingPoliciesNotice,
+  RelatedResourcesGrid,
+} from '@/components/compare/ComparisonShell';
+import {
+  PRICING_VERIFIED_DATE,
+  RESOURCE_LINKS,
+  buildBreadcrumbJsonLd,
+} from '@/lib/distribution-data';
 
 export const dynamic = 'force-static';
 
@@ -11,9 +23,9 @@ export const viewport = {
 };
 
 export const metadata = {
-  title: 'Music Distribution Services | Soul Distribution',
+  title: 'Music Distribution Plans & Pricing | Soul Distribution',
   description:
-    'Distribute your music to 150+ platforms including Spotify, Apple Music, YouTube Music, Instagram and TikTok. Choose from flexible plans with up to 100% royalties for independent artists.',
+    'Compare Basic (₹99/yr), Pro (₹599/yr), Premium (₹1,199/yr, 100% royalties) & YouTube OAC (₹499) plans for 150+ global streaming stores.',
   keywords: [
     'music distribution',
     'artist services',
@@ -144,7 +156,7 @@ const faqItems = [
   {
     question: 'How do royalty payments work?',
     answer:
-      'Royalty percentages vary by plan. Basic Plan members keep 0%, Pro Plan members keep 50%, and Premium Plan members keep 100% of their streaming revenue. Payments are processed monthly.',
+      'Royalty percentages vary by plan: Basic keeps 0%, Pro keeps 50%, and Premium keeps 100% of streaming and social/UGC/Content ID royalties (with no extra social cut). There is no minimum payout threshold, and monthly payouts are sent via UPI or bank transfer. GST and TDS apply as required.',
   },
   {
     question: 'What is a YouTube Official Artist Channel?',
@@ -202,8 +214,29 @@ export default function ServicesPage() {
     })),
   };
 
+  const breadcrumbJsonLd = {
+    '@context': 'https://schema.org',
+    ...buildBreadcrumbJsonLd([
+      { name: 'Home', url: '/' },
+      { name: 'Services & Plans', url: '/services' },
+    ]),
+  };
+
+  const servicesRelated = RESOURCE_LINKS.filter((item) =>
+    [
+      '/compare/tunecore-india-vs-soul-distribution',
+      '/compare/distrokid-vs-soul-distribution',
+      '/compare/free-vs-paid-music-distribution-india',
+      '/guides/youtube-official-artist-channel-india',
+    ].includes(item.href)
+  );
+
   return (
     <div className="px-4 py-6 sm:px-6 lg:px-8">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+      />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(serviceOfferingsJsonLd) }}
@@ -217,9 +250,15 @@ export default function ServicesPage() {
         {/* Hero */}
         <section className="cb-ocean p-8 sm:p-12 text-center">
           <div className="max-w-3xl mx-auto">
-            <span className="inline-flex rounded-full bg-white/15 px-3 py-1 text-xs font-semibold mb-4">
-              Plans &amp; Distribution
-            </span>
+            <div className="flex flex-wrap justify-center gap-2 mb-4">
+              <span className="inline-flex rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">
+                Plans &amp; Distribution
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-white/85">
+                <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Pricing verified: {PRICING_VERIFIED_DATE}</span>
+              </span>
+            </div>
             <h1 className="text-4xl md:text-5xl font-semibold tracking-tight mb-4">
               Distribute Your Music Worldwide
             </h1>
@@ -233,6 +272,14 @@ export default function ServicesPage() {
               >
                 View Plans
               </a>
+              <Link
+                href="/calculator"
+                prefetch={false}
+                className="inline-flex h-11 items-center justify-center gap-1.5 rounded-full border border-white/25 px-7 text-sm font-semibold text-white hover:bg-white/10"
+              >
+                <span>Royalty Calculator</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
               <a
                 href="https://wa.me/8291121080"
                 target="_blank"
@@ -303,6 +350,16 @@ export default function ServicesPage() {
           </div>
           <FeatureList features={additionalFeatures} />
         </section>
+
+        {/* Confirmed Payout, Rights & Availability Policies */}
+        <ConfirmedPoliciesSummary />
+        <PendingPoliciesNotice />
+
+        {/* Compare & Artist Guide Links */}
+        <RelatedResourcesGrid
+          title="Compare Distributors & Read Guides"
+          items={servicesRelated}
+        />
 
         {/* FAQ */}
         <section className="cb-pane p-6 sm:p-8 lg:p-10">

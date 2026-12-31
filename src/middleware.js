@@ -115,7 +115,17 @@ export async function middleware(request) {
   } else if (pathname.startsWith('/api')) {
     response.headers.set('Cache-Control', 'no-store, must-revalidate');
     response.headers.set('X-Robots-Tag', 'noindex, nofollow');
-  } else if (pathname === '/' || pathname === '/about' || pathname === '/contact' || pathname === '/services') {
+  } else if (
+    pathname === '/' ||
+    pathname === '/about' ||
+    pathname === '/contact' ||
+    pathname === '/services' ||
+    pathname === '/calculator' ||
+    pathname === '/compare' ||
+    pathname.startsWith('/compare/') ||
+    pathname === '/guides' ||
+    pathname.startsWith('/guides/')
+  ) {
     response.headers.set('Cache-Control', 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400');
   } else if (pathname.startsWith('/artists') || pathname.startsWith('/releases')) {
     response.headers.set('Cache-Control', 'public, max-age=1800, s-maxage=3600, stale-while-revalidate=86400');

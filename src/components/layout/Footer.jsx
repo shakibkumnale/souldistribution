@@ -11,7 +11,7 @@ export default function Footer() {
   return (
     <footer className="px-4 pb-8 pt-6 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl cb-pane p-6 sm:p-8 lg:p-10">
-        <div className="grid grid-cols-1 gap-8 md:grid-cols-4">
+        <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-5">
           <div>
             <div className="flex items-center gap-2.5 mb-3">
               <span className="h-9 w-9 overflow-hidden rounded-[11px] bg-[#0a0a0a] shadow-[inset_0_0_0_1px_var(--cb-line)]">
@@ -110,6 +110,37 @@ export default function Footer() {
               <li>
                 <Link href="/contact" prefetch={false} className="cb-muted hover:text-[var(--cb-text)] transition-colors">
                   Contact
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          <div>
+            <h3 className="text-sm font-bold uppercase tracking-wider cb-faint mb-4">Resources</h3>
+            <ul className="space-y-2.5 text-sm">
+              <li>
+                <Link href="/compare/best-music-distributors-india" prefetch={false} className="cb-muted hover:text-[var(--cb-text)] transition-colors">
+                  Compare Distributors
+                </Link>
+              </li>
+              <li>
+                <Link href="/calculator" prefetch={false} className="cb-muted hover:text-[var(--cb-text)] transition-colors">
+                  Royalty Calculator
+                </Link>
+              </li>
+              <li>
+                <Link href="/guides/upload-song-to-spotify-india" prefetch={false} className="cb-muted hover:text-[var(--cb-text)] transition-colors">
+                  Upload to Spotify
+                </Link>
+              </li>
+              <li>
+                <Link href="/guides/youtube-official-artist-channel-india" prefetch={false} className="cb-muted hover:text-[var(--cb-text)] transition-colors">
+                  YouTube OAC Guide
+                </Link>
+              </li>
+              <li>
+                <Link href="/guides/spotify-verification-india" prefetch={false} className="cb-muted hover:text-[var(--cb-text)] transition-colors">
+                  Spotify Verification
                 </Link>
               </li>
             </ul>

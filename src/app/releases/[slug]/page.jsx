@@ -3,6 +3,7 @@ import connectToDatabase from '@/lib/db';
 import Release from '@/models/Release';
 import ReleaseDetails from '@/components/releases/ReleaseDetails';
 import { getPublicReleaseBySlug } from '@/lib/public-queries';
+import { truncateMetaDescription } from '@/lib/seo-copy';
 import { FullPageError } from '@/components/ui/ErrorDisplay';
 
 export const revalidate = 3600;
@@ -46,7 +47,19 @@ export async function generateMetadata({ params }) {
     ? release.artists[0].name 
     : 'Unknown Artist';
 
-  const releaseDate = new Date(release.releaseDate).toISOString();
+  const parsedDate = release.releaseDate ? new Date(release.releaseDate) : null;
+  const releaseDate = parsedDate && !Number.isNaN(parsedDate.getTime()) ? parsedDate.toISOString() : '';
+  const monthYear = parsedDate && !Number.isNaN(parsedDate.getTime())
+    ? parsedDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' })
+    : '';
+  const isrcSuffix = release.isrc ? String(release.isrc).slice(-4) : '';
+  const disambiguator = data?.hasDuplicateTitle
+    ? ` (${[monthYear, isrcSuffix].filter(Boolean).join(' · ') || slug})`
+    : '';
+  const pageTitle = `${release.title}${disambiguator} by ${artistName} | Soul Distribution`;
+  const socialTitle = `${release.title}${disambiguator} by ${artistName}`;
+  const rawDescription = release.description || `Listen to ${release.title} by ${artistName}. Stream now on all major platforms.`;
+  const description = truncateMetaDescription(rawDescription, 155);
   const baseUrl = 'https://souldistribution.in';
   const canonicalUrl = `${baseUrl}/releases/${slug}`;
   
@@ -54,14 +67,14 @@ export async function generateMetadata({ params }) {
   const ogImageUrl = `${baseUrl}/api/og?slug=${slug}`;
 
   return {
-    title: `${release.title} by ${artistName} | Soul Distribution`,
-    description: release.description || `Listen to ${release.title} by ${artistName}. Stream now on all major platforms.`,
+    title: pageTitle,
+    description,
     alternates: {
       canonical: canonicalUrl,
     },
     openGraph: {
-      title: `${release.title} by ${artistName}`,
-      description: release.description || `Stream ${release.title} on all major platforms`,
+      title: socialTitle,
+      description,
       type: 'music.song',
       url: canonicalUrl,
       images: [
@@ -81,8 +94,8 @@ export async function generateMetadata({ params }) {
     },
     twitter: {
       card: 'summary_large_image',
-      title: `${release.title} by ${artistName}`,
-      description: release.description || `Stream ${release.title} on all major platforms`,
+      title: socialTitle,
+      description,
       images: [ogImageUrl],
     },
     other: {

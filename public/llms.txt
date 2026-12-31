@@ -1,0 +1,33 @@
+# Soul Distribution
+
+> Independent music distribution platform helping artists, rappers, and underground musicians in India and worldwide deliver music to 150+ streaming platforms including Spotify, Apple Music, YouTube Music, Amazon Music, JioSaavn, Instagram, and TikTok.
+
+## Key Pages
+- [Home](https://souldistribution.in/): Platform overview, release timeline, interactive INR/USD royalty estimator, and roster highlights.
+- [Services & Plans](https://souldistribution.in/services): Annual distribution plans — Basic (INR 99/yr, 0% royalties), Pro (INR 599/yr, 50% royalties), Premium (INR 1,199/yr, 100% royalties), and YouTube Official Artist Channel (OAC) setup (INR 499 one-time).
+- [Royalty Calculator](https://souldistribution.in/calculator): Interactive INR/USD music streaming royalty calculator with market mix and plan tier break-even analysis.
+- [Artists](https://souldistribution.in/artists): Public directory of independent artists distributed through Soul Distribution.
+- [Releases](https://souldistribution.in/releases): Public catalog of singles, EPs, and albums with platform links and release metadata.
+- [Stream Analytics](https://souldistribution.in/analytics): Public catalog-level streaming telemetry and release performance trends.
+- [About](https://souldistribution.in/about): Origin story, founders, and artist-first mission.
+- [Contact](https://souldistribution.in/contact): Direct inquiries and artist onboarding support.
+
+## Comparisons (As of December 2026)
+- [Compare Music Distributors Hub](https://souldistribution.in/compare)
+- [6 Best Music Distributors in India (2026)](https://souldistribution.in/compare/best-music-distributors-india)
+- [TuneCore India vs Soul Distribution](https://souldistribution.in/compare/tunecore-india-vs-soul-distribution)
+- [DistroKid vs Soul Distribution](https://souldistribution.in/compare/distrokid-vs-soul-distribution)
+- [Free vs Paid Music Distribution India](https://souldistribution.in/compare/free-vs-paid-music-distribution-india)
+- [RouteNote vs Soul Distribution](https://souldistribution.in/compare/routenote-vs-soul-distribution)
+- [Madverse vs Soul Distribution](https://souldistribution.in/compare/madverse-vs-soul-distribution)
+
+## Artist Guides
+- [Guides Hub](https://souldistribution.in/guides)
+- [How to Upload a Song to Spotify in India](https://souldistribution.in/guides/upload-song-to-spotify-india)
+- [YouTube Official Artist Channel (OAC) Guide](https://souldistribution.in/guides/youtube-official-artist-channel-india)
+- [Spotify Verification India (2026)](https://souldistribution.in/guides/spotify-verification-india)
+- [ISRC & UPC Codes Explained](https://souldistribution.in/guides/isrc-upc-explained)
+
+## Policies
+- [Terms of Service](https://souldistribution.in/terms)
+- [Privacy Policy](https://souldistribution.in/privacy)

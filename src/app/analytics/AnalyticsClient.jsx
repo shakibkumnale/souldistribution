@@ -1092,6 +1092,8 @@ export default function AnalyticsClient({ initialData = null }) {
                                     <img
                                       src={item.coverImage}
                                       alt={item.title}
+                                      width={40}
+                                      height={40}
                                       className="h-10 w-10 flex-shrink-0 rounded-xl border border-[var(--cb-line)] object-cover"
                                     />
                                   ) : (
@@ -1167,6 +1169,8 @@ export default function AnalyticsClient({ initialData = null }) {
                               <img
                                 src={item.coverImage}
                                 alt={item.title}
+                                width={48}
+                                height={48}
                                 className="h-12 w-12 flex-shrink-0 rounded-xl border border-[var(--cb-line)] object-cover"
                               />
                             ) : (

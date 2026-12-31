@@ -11,7 +11,7 @@ export const viewport = {
 
 export const metadata = {
   title: 'Contact Us | Soul Distribution',
-  description: 'Contact Soul Distribution for music distribution support, YouTube OAC services, or general inquiries. Our team is available to assist with all your music career needs.',
+  description: 'Contact Soul Distribution for music distribution support, YouTube OAC setup, release approvals, and independent artist inquiries.',
   keywords: ['contact', 'music distribution support', 'artist services', 'customer service'],
   alternates: {
     canonical: 'https://souldistribution.in/contact',

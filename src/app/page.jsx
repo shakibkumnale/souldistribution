@@ -16,6 +16,7 @@ import InfiniteLogos from '@/components/home/InfiniteLogos';
 import ErrorBoundary from '@/components/corbel/ErrorBoundary';
 import { CorbelSectionReveal } from '@/components/corbel/CorbelPrimitives';
 import { getHomePageData } from '@/lib/public-queries';
+import { RESOURCE_LINKS } from '@/lib/distribution-data';
 
 export const revalidate = 3600;
 
@@ -44,9 +45,9 @@ export const viewport = {
 };
 
 export const metadata = {
-  title: 'Soul Distribution - #1 Music Distribution for Independent Artists, Rap & Underground Music',
+  title: 'Soul Distribution — Music Distribution for Indie Artists',
   description:
-    'Soul Distribution helps independent artists, rappers & underground musicians distribute music to 150+ global platforms including Spotify, Apple Music & YouTube. Keep up to 100% royalties. Best music distributor in India.',
+    'Distribute music to 150+ platforms including Spotify, Apple Music & YouTube. Keep up to 100% royalties with fast approvals in India.',
   keywords: [
     'music distribution',
     'independent artists',
@@ -405,7 +406,68 @@ export default async function HomePage() {
         </CorbelSectionReveal>
       </section>
 
-      {/* 12. Artist FAQ Accordion */}
+      {/* 12. Guides, Comparisons & Tools Hub Strip */}
+      <section
+        className="px-4 py-8 sm:px-6 lg:px-8"
+        style={{ contentVisibility: 'auto', containIntrinsicSize: '1px 360px' }}
+      >
+        <CorbelSectionReveal className="mx-auto max-w-7xl cb-pane space-y-6 p-6 sm:p-8 lg:p-10">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <span className="cb-faint block text-xs font-semibold uppercase tracking-wider">
+                Resources &amp; Comparisons
+              </span>
+              <h2 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
+                Compare Distributors &amp; Artist Playbooks
+              </h2>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Link href="/compare" prefetch={false} className="cb-btn cb-btn-sm">
+                All Comparisons
+              </Link>
+              <Link href="/guides" prefetch={false} className="cb-btn cb-btn-sm cb-btn-ink">
+                All Guides
+              </Link>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {RESOURCE_LINKS.filter((item) =>
+              [
+                '/compare/best-music-distributors-india',
+                '/compare/free-vs-paid-music-distribution-india',
+                '/calculator',
+                '/guides/upload-song-to-spotify-india',
+                '/guides/youtube-official-artist-channel-india',
+                '/guides/spotify-verification-india',
+              ].includes(item.href)
+            ).map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                prefetch={false}
+                className="group flex flex-col justify-between gap-3 rounded-[18px] bg-[var(--cb-glass-2)] p-5 shadow-[inset_0_0_0_1px_var(--cb-line)] transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-[var(--cb-shadow-lift)]"
+              >
+                <div className="space-y-1.5">
+                  <span className="inline-flex rounded-full bg-[var(--cb-well)] px-2.5 py-0.5 text-[11px] font-semibold cb-muted">
+                    {item.category}
+                  </span>
+                  <h3 className="text-base font-semibold tracking-tight group-hover:underline">
+                    {item.shortTitle}
+                  </h3>
+                  <p className="text-xs leading-relaxed cb-muted">{item.description}</p>
+                </div>
+                <span className="inline-flex items-center gap-1 text-xs font-semibold">
+                  <span>Explore</span>
+                  <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                </span>
+              </Link>
+            ))}
+          </div>
+        </CorbelSectionReveal>
+      </section>
+
+      {/* 13. Artist FAQ Accordion */}
       <section
         className="px-4 py-8 sm:px-6 lg:px-8"
         style={{ contentVisibility: 'auto', containIntrinsicSize: '1px 480px' }}

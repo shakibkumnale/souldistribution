@@ -2,8 +2,8 @@
 import React from 'react';
 
 export const metadata = {
-  title: 'Privacy Policy | SoulDistribution',
-  description: 'Privacy policy for SoulDistribution music distribution services.',
+  title: 'Privacy Policy | Soul Distribution',
+  description: 'Read how Soul Distribution collects, stores, and protects artist, catalog, and visitor data across souldistribution.in.',
   alternates: {
     canonical: 'https://souldistribution.in/privacy',
   },
