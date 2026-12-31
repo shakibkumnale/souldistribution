@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback, startTransition } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import Link from 'next/link';
 import {
@@ -91,7 +91,10 @@ export default function AnalyticsClient({ initialData = null }) {
     lastFetched,
   } = useSelector((state) => state.analytics);
 
-  const hydratedRef = useRef(false);
+  const inflightFetchRef = useRef(null);
+  const cacheRef = useRef(new Map());
+  const CACHE_TIME_MS = 5 * 60 * 1000;
+  const mountStateRef = useRef({ initialData, lastFetched, storeArtists });
   const useInitialFallback = !lastFetched && Boolean(initialData?.analytics?.length);
   const analyticsData = useInitialFallback ? initialData.analytics : storeAnalyticsData;
   const recentReports = useInitialFallback ? initialData.recentReports || [] : storeRecentReports;
@@ -126,50 +129,118 @@ export default function AnalyticsClient({ initialData = null }) {
     setArtistPage(1);
   }, [artistQuery, activeTab]);
 
+  const loadAnalytics = useCallback(
+    (artistId = '', { fresh = false, skipArtists = false } = {}) => {
+      const normalizedId = artistId && artistId !== 'all' ? artistId : '';
+      const cacheKey = normalizedId || 'all';
+
+      inflightFetchRef.current?.abort();
+      inflightFetchRef.current = null;
+
+      if (!fresh) {
+        const cached = cacheRef.current.get(cacheKey);
+        if (cached && Date.now() - cached.ts < CACHE_TIME_MS) {
+          dispatch(hydrateAnalytics(cached.payload));
+          return;
+        }
+      }
+
+      const promise = dispatch(
+        fetchAnalytics({
+          artistId: normalizedId,
+          skipArtists: Boolean(normalizedId) && skipArtists,
+          fresh,
+        })
+      );
+      inflightFetchRef.current = promise;
+      promise
+        .unwrap()
+        .then((payload) => {
+          if (inflightFetchRef.current === promise) {
+            inflightFetchRef.current = null;
+          }
+          if (payload && typeof payload === 'object') {
+            cacheRef.current.set(cacheKey, { payload, ts: Date.now() });
+          }
+        })
+        .catch(() => {
+          if (inflightFetchRef.current === promise) {
+            inflightFetchRef.current = null;
+          }
+        });
+    },
+    [dispatch]
+  );
+
+  // Run once on mount so updating lastFetched never causes an infinite refetch loop
+  // (also handles React StrictMode remount cleanly by aborting & re-issuing on mount).
   useEffect(() => {
+    const {
+      initialData: initData,
+      lastFetched: fetchedAt,
+      storeArtists: roster,
+    } = mountStateRef.current;
+
     const params =
       typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
     const artistId = params?.get('artist') || '';
 
+    const hasInitialCatalog = Boolean(initData?.analytics?.length);
+    const hasInitialArtists = Boolean(initData?.artists?.length) || roster.length > 0;
+    if (hasInitialCatalog) {
+      cacheRef.current.set('all', { payload: initData, ts: Date.now() });
+    }
+
     if (artistId) {
       setArtistFilterState(artistId);
-      dispatch(fetchAnalytics(artistId));
-      return;
+      if (hasInitialCatalog && !roster.length) {
+        dispatch(hydrateAnalytics(initData));
+      }
+      loadAnalytics(artistId, { skipArtists: hasInitialArtists });
+    } else {
+      setArtistFilterState('all');
+      if (hasInitialCatalog && !fetchedAt) {
+        dispatch(hydrateAnalytics(initData));
+      } else if (!fetchedAt || Date.now() - fetchedAt > CACHE_TIME_MS) {
+        loadAnalytics('');
+      }
     }
 
-    setArtistFilterState('all');
-    if (initialData?.analytics?.length && !hydratedRef.current && !lastFetched) {
-      hydratedRef.current = true;
-      dispatch(hydrateAnalytics(initialData));
-      return;
-    }
-
-    const CACHE_TIME = 5 * 60 * 1000;
-    if (!lastFetched || Date.now() - lastFetched > CACHE_TIME) {
-      dispatch(fetchAnalytics());
-    }
-  }, [dispatch, initialData, lastFetched]);
+    return () => {
+      inflightFetchRef.current?.abort();
+    };
+  }, [dispatch, loadAnalytics]);
 
   const handleArtistChange = useCallback(
     (value) => {
-      setArtistFilterState(value);
-      dispatch(fetchAnalytics(value === 'all' ? '' : value));
-      dispatch(setArtistFilter(value));
-      if (value === 'all' && activeTab === 'artist') {
-        setActiveTab('overview');
-      }
+      const normalized = value || 'all';
+      const hasRoster = artists.length > 0 || Boolean(initialData?.artists?.length);
+      startTransition(() => {
+        setArtistFilterState(normalized);
+        if (normalized === 'all' && activeTab === 'artist') {
+          setActiveTab('overview');
+        }
+      });
+      dispatch(setArtistFilter(normalized));
+      loadAnalytics(normalized === 'all' ? '' : normalized, { skipArtists: hasRoster });
       if (typeof window !== 'undefined') {
         const url = new URL(window.location.href);
-        if (value && value !== 'all') {
-          url.searchParams.set('artist', value);
+        if (normalized !== 'all') {
+          url.searchParams.set('artist', normalized);
         } else {
           url.searchParams.delete('artist');
         }
         window.history.replaceState({}, '', url);
       }
     },
-    [dispatch, activeTab]
+    [dispatch, activeTab, artists.length, initialData?.artists?.length, loadAnalytics]
   );
+
+  const handleTabChange = useCallback((nextTab) => {
+    startTransition(() => {
+      setActiveTab(nextTab);
+    });
+  }, []);
 
   const resetFilters = () => {
     setScope('all');
@@ -643,7 +714,7 @@ export default function AnalyticsClient({ initialData = null }) {
               layoutId="analytics-scope-seg"
               small
               value={scope}
-              onChange={setScope}
+              onChange={(v) => startTransition(() => setScope(v))}
               items={[
                 { id: '10', label: 'Top 10' },
                 { id: '25', label: 'Top 25' },
@@ -655,7 +726,7 @@ export default function AnalyticsClient({ initialData = null }) {
               layoutId="analytics-format-seg"
               small
               value={formatFilter}
-              onChange={setFormatFilter}
+              onChange={(v) => startTransition(() => setFormatFilter(v))}
               items={[
                 { id: 'all', label: 'All' },
                 { id: 'single', label: 'Singles' },
@@ -699,7 +770,12 @@ export default function AnalyticsClient({ initialData = null }) {
             </label>
             <button
               type="button"
-              onClick={() => dispatch(fetchAnalytics(artistFilter === 'all' ? '' : artistFilter))}
+              onClick={() =>
+                loadAnalytics(artistFilter === 'all' ? '' : artistFilter, {
+                  fresh: true,
+                  skipArtists: artistFilter !== 'all' && artists.length > 0,
+                })
+              }
               className="cb-btn cb-btn-sm"
               aria-label="Refresh analytics"
             >
@@ -738,7 +814,12 @@ export default function AnalyticsClient({ initialData = null }) {
         {error ? (
           <InlineError
             message={typeof error === 'string' ? error : error?.message || 'Unable to load analytics data.'}
-            onRetry={() => dispatch(fetchAnalytics(artistFilter === 'all' ? '' : artistFilter))}
+            onRetry={() =>
+              loadAnalytics(artistFilter === 'all' ? '' : artistFilter, {
+                fresh: true,
+                skipArtists: artistFilter !== 'all' && artists.length > 0,
+              })
+            }
           />
         ) : !loading && analyticsData.length === 0 ? (
           <div className="cb-pane p-10 text-center">
@@ -752,7 +833,7 @@ export default function AnalyticsClient({ initialData = null }) {
           </div>
         ) : (
           <CorbelHandoff
-            loading={loading}
+            loading={loading && analyticsData.length === 0}
             skeleton={
               <div className="space-y-5">
                 <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
@@ -781,7 +862,7 @@ export default function AnalyticsClient({ initialData = null }) {
                 <CorbelClipTabs
                   label="Stream analytics views"
                   value={effectiveTab}
-                  onChange={setActiveTab}
+                  onChange={handleTabChange}
                   items={tabItems}
                 />
               </div>
@@ -1308,7 +1389,7 @@ export default function AnalyticsClient({ initialData = null }) {
                                     type="button"
                                     onClick={() => {
                                       handleArtistChange(artist._id);
-                                      setActiveTab('overview');
+                                      handleTabChange('overview');
                                     }}
                                     className="cb-btn cb-btn-sm"
                                   >
@@ -1343,7 +1424,7 @@ export default function AnalyticsClient({ initialData = null }) {
                             type="button"
                             onClick={() => {
                               handleArtistChange(artist._id);
-                              setActiveTab('overview');
+                              handleTabChange('overview');
                             }}
                             className="cb-btn cb-btn-sm"
                           >

@@ -37,19 +37,7 @@ export default function HeroBanner({ metrics = {}, spotlightRelease = null }) {
           {/* Left Hero Value Card (SSR-visible at opacity 1 for LCP) */}
           <div className="cb-ocean relative flex flex-col justify-between overflow-hidden rounded-[26px] p-7 sm:p-10 lg:col-span-7 lg:min-h-[440px]">
             <div className="space-y-5">
-              <div className="inline-flex flex-wrap items-center gap-2 rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-semibold tracking-wide">
-                <span className="h-5 w-5 overflow-hidden rounded-full border border-white/25 bg-[#0a0a0a]">
-                  <img
-                    src="/images/soul-logo.webp"
-                    alt=""
-                    width={20}
-                    height={20}
-                    className="h-full w-full object-cover"
-                  />
-                </span>
-                <span className="cb-ping relative h-2 w-2 rounded-full bg-[#8fe3c4]" aria-hidden="true" />
-                <span>Independent Music Distribution · Plans from ₹99/yr</span>
-              </div>
+
 
               <h1 className="text-4xl font-semibold leading-[1.02] tracking-[-0.03em] sm:text-5xl lg:text-[62px]">
                 <span className="block">Release Your Music</span>
@@ -114,7 +102,7 @@ export default function HeroBanner({ metrics = {}, spotlightRelease = null }) {
             <div className="cb-pane relative flex h-full min-h-[340px] flex-col overflow-hidden rounded-[26px] p-3">
               <div className="relative flex-1 min-h-[310px] w-full overflow-hidden rounded-[20px] bg-[#121212]">
                 <Image
-                  src="/images/image.png"
+                  src={spotlightRelease.coverImage}
                   alt="Soul Distribution — Independent Artists & Releases"
                   fill
                   sizes="(max-width: 1024px) 100vw, 520px"

@@ -18,11 +18,12 @@ export async function GET(request) {
     const to = searchParams.get('to') || '';
     const limit = Math.min(2000, Math.max(1, parseInt(searchParams.get('limit') || '1000', 10) || 1000));
     const fresh = searchParams.get('fresh') === 'true';
+    const includeArtists = searchParams.get('includeArtists') !== '0';
 
-    const canUseCache = !fresh && !release && !artist && !from && !to && limit === 1000;
+    const canUseCache = !fresh && !release && !artist && !from && !to && limit === 1000 && includeArtists;
     const payload = canUseCache
       ? await getCachedPublicStreamAnalytics()
-      : await queryStreamAnalytics({ release, artist, from, to, limit });
+      : await queryStreamAnalytics({ release, artist, from, to, limit, includeArtists });
 
     const res = NextResponse.json(payload);
     res.headers.set(

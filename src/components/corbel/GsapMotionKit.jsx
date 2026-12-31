@@ -84,14 +84,22 @@ export function GsapPagination({
     [page]
   );
 
-  useIsomorphicLayoutEffect(() => {
-    glidePill(true);
+  useEffect(() => {
+    const rafId = requestAnimationFrame(() => glidePill(true));
+    return () => cancelAnimationFrame(rafId);
   }, [glidePill, tokens.length]);
 
   useEffect(() => {
-    const onResize = () => glidePill(false);
+    let rafId = 0;
+    const onResize = () => {
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => glidePill(false));
+    };
     window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', onResize);
+    };
   }, [glidePill]);
 
   if (totalItems === 0 || (totalPages <= 1 && !pageSizeOptions.length)) {
@@ -103,10 +111,14 @@ export function GsapPagination({
     if (clamped === page) return;
     onPageChange?.(clamped);
     if (scrollTargetRef?.current) {
-      const rect = scrollTargetRef.current.getBoundingClientRect();
-      if (rect.top < 0 || rect.top > window.innerHeight * 0.7) {
-        scrollTargetRef.current.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
-      }
+      requestAnimationFrame(() => {
+        const el = scrollTargetRef.current;
+        if (!el) return;
+        const rect = el.getBoundingClientRect();
+        if (rect.top < 0 || rect.top > window.innerHeight * 0.7) {
+          el.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
+        }
+      });
     }
   };
 

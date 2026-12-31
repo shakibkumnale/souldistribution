@@ -118,6 +118,16 @@ function ArtistDetail({ artist, onBack, onSelectRelease }) {
               lifetime · {formatNumber(artist.totalQuantity)} streams
             </span>
           </p>
+          {artist.actualNetEarnings !== undefined &&
+          (Math.abs(Number(artist.actualNetEarnings) - Number(artist.totalNetEarnings || 0)) > 0.0001 ||
+            Number(artist.actualQuantity) !== Number(artist.totalQuantity || 0)) ? (
+            <p className="mt-0.5 text-sm font-semibold text-[var(--cb-up)]">
+              {formatCurrency(artist.actualNetEarnings)}{' '}
+              <span className="cb-faint text-xs font-normal">
+                actual royalties · {formatNumber(artist.actualQuantity)} streams
+              </span>
+            </p>
+          ) : null}
           {topPlatforms.length > 0 ? (
             <div className="mt-2.5 flex flex-wrap gap-1.5">
               {topPlatforms.slice(0, 5).map((p) => (
@@ -167,7 +177,14 @@ function ArtistDetail({ artist, onBack, onSelectRelease }) {
                           </div>
                         )}
                         <div className="min-w-0">
-                          <p className="truncate font-semibold">{r.title}</p>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className="truncate font-semibold">{r.title}</p>
+                            {r.isPrimaryArtist === false ? (
+                              <span className="cb-well cb-faint rounded-full px-2 py-0.5 text-[10px] font-medium">
+                                2nd artist · excluded from actual
+                              </span>
+                            ) : null}
+                          </div>
                           {r.isrc ? <p className="cb-faint font-mono text-xs">{r.isrc}</p> : null}
                         </div>
                       </div>

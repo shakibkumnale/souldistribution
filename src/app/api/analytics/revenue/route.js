@@ -280,12 +280,22 @@ export async function GET(request) {
     if (view === 'artists') {
       const artistReleases = await Release.aggregate([
         { $match: { artists: { $exists: true, $not: { $size: 0 } } } },
-        { $unwind: '$artists' },
+        { $unwind: { path: '$artists', includeArrayIndex: 'artistIndex' } },
         {
           $group: {
             _id: '$artists',
             releaseIds: { $addToSet: '$_id' },
             isrcList: { $addToSet: '$isrc' },
+            primaryReleaseIds: {
+              $addToSet: {
+                $cond: [{ $eq: ['$artistIndex', 0] }, '$_id', '$$REMOVE'],
+              },
+            },
+            primaryIsrcList: {
+              $addToSet: {
+                $cond: [{ $eq: ['$artistIndex', 0] }, '$isrc', '$$REMOVE'],
+              },
+            },
           },
         },
       ]);
@@ -304,9 +314,12 @@ export async function GET(request) {
 
       for (const ar of artistReleases) {
         const isrcs = ar.isrcList.filter(Boolean).map((x) => x.toUpperCase());
+        const primaryIsrcs = (ar.primaryIsrcList || []).filter(Boolean).map((x) => x.toUpperCase());
         artistReleaseMap[ar._id.toString()] = {
           releaseIds: ar.releaseIds,
           isrcList: isrcs,
+          primaryReleaseIds: ar.primaryReleaseIds || [],
+          primaryIsrcList: primaryIsrcs,
         };
         ar.releaseIds.forEach((id) => allReleaseIds.push(id));
         isrcs.forEach((code) => allUpperIsrcs.add(code));
@@ -362,46 +375,65 @@ export async function GET(request) {
         }
       }
 
+      const sumArtistBucket = (releaseIds, isrcList, collectPlatforms = false) => {
+        const platformMap = {};
+        let netEarnings = 0;
+        let quantity = 0;
+        const seenIsrcs = new Set();
+
+        for (const rid of releaseIds) {
+          const ridStr = rid.toString();
+          const stores = revByReleaseId[ridStr];
+          if (stores) {
+            for (const [s, vals] of Object.entries(stores)) {
+              if (collectPlatforms) platformMap[s] = (platformMap[s] || 0) + vals.net;
+              netEarnings += vals.net;
+              quantity += vals.qty;
+            }
+          }
+          const linkedIsrc = releaseIdToUpperIsrc[ridStr];
+          if (linkedIsrc && !seenIsrcs.has(linkedIsrc) && revByIsrc[linkedIsrc]) {
+            seenIsrcs.add(linkedIsrc);
+            for (const [s, vals] of Object.entries(revByIsrc[linkedIsrc])) {
+              if (collectPlatforms) platformMap[s] = (platformMap[s] || 0) + vals.net;
+              netEarnings += vals.net;
+              quantity += vals.qty;
+            }
+          }
+        }
+
+        for (const code of isrcList) {
+          if (seenIsrcs.has(code)) continue;
+          const stores = revByIsrc[code];
+          if (stores) {
+            for (const [s, vals] of Object.entries(stores)) {
+              if (collectPlatforms) platformMap[s] = (platformMap[s] || 0) + vals.net;
+              netEarnings += vals.net;
+              quantity += vals.qty;
+            }
+          }
+        }
+
+        return { netEarnings, quantity, platformMap };
+      };
+
       const artistSummaries = artists
         .map((artist) => {
-          const info = artistReleaseMap[artist._id.toString()] || { releaseIds: [], isrcList: [] };
-          const platformMap = {};
-          let totalNetEarnings = 0;
-          let totalQuantity = 0;
-
-          const seenIsrcs = new Set();
-          for (const rid of info.releaseIds) {
-            const ridStr = rid.toString();
-            const stores = revByReleaseId[ridStr];
-            if (stores) {
-              for (const [s, vals] of Object.entries(stores)) {
-                platformMap[s] = (platformMap[s] || 0) + vals.net;
-                totalNetEarnings += vals.net;
-                totalQuantity += vals.qty;
-              }
-            }
-            const linkedIsrc = releaseIdToUpperIsrc[ridStr];
-            if (linkedIsrc && !seenIsrcs.has(linkedIsrc) && revByIsrc[linkedIsrc]) {
-              seenIsrcs.add(linkedIsrc);
-              for (const [s, vals] of Object.entries(revByIsrc[linkedIsrc])) {
-                platformMap[s] = (platformMap[s] || 0) + vals.net;
-                totalNetEarnings += vals.net;
-                totalQuantity += vals.qty;
-              }
-            }
-          }
-
-          for (const code of info.isrcList) {
-            if (seenIsrcs.has(code)) continue;
-            const stores = revByIsrc[code];
-            if (stores) {
-              for (const [s, vals] of Object.entries(stores)) {
-                platformMap[s] = (platformMap[s] || 0) + vals.net;
-                totalNetEarnings += vals.net;
-                totalQuantity += vals.qty;
-              }
-            }
-          }
+          const info = artistReleaseMap[artist._id.toString()] || {
+            releaseIds: [],
+            isrcList: [],
+            primaryReleaseIds: [],
+            primaryIsrcList: [],
+          };
+          const {
+            netEarnings: totalNetEarnings,
+            quantity: totalQuantity,
+            platformMap,
+          } = sumArtistBucket(info.releaseIds, info.isrcList, true);
+          const {
+            netEarnings: actualNetEarnings,
+            quantity: actualQuantity,
+          } = sumArtistBucket(info.primaryReleaseIds, info.primaryIsrcList, false);
 
           const platformBreakdown = Object.entries(platformMap)
             .map(([storeName, netEarnings]) => ({ store: storeName, netEarnings }))
@@ -414,7 +446,10 @@ export async function GET(request) {
             image: artist.image,
             totalNetEarnings,
             totalQuantity, // FIX: previously omitted, causing "0 total streams"!
+            actualNetEarnings,
+            actualQuantity,
             releaseCount: info.releaseIds.length,
+            primaryReleaseCount: info.primaryReleaseIds.length,
             topPlatform: platformBreakdown[0]?.store || null,
             platformBreakdown,
           };
@@ -516,12 +551,19 @@ export async function GET(request) {
       }
 
       const releaseSummaries = Object.values(releaseMap)
-        .map((r) => ({
-          ...r,
-          platformBreakdown: Object.entries(r.platformBreakdown)
-            .map(([storeName, netEarnings]) => ({ store: storeName, netEarnings }))
-            .sort((a, b) => b.netEarnings - a.netEarnings),
-        }))
+        .map((r) => {
+          const firstArtistId = r.artists?.[0]?._id ? r.artists[0]._id.toString() : null;
+          const isPrimaryArtist = !firstArtistId || firstArtistId === artistId;
+          return {
+            ...r,
+            isPrimaryArtist,
+            actualNetEarnings: isPrimaryArtist ? r.totalNetEarnings : 0,
+            actualQuantity: isPrimaryArtist ? r.totalQuantity : 0,
+            platformBreakdown: Object.entries(r.platformBreakdown)
+              .map(([storeName, netEarnings]) => ({ store: storeName, netEarnings }))
+              .sort((a, b) => b.netEarnings - a.netEarnings),
+          };
+        })
         .sort((a, b) => b.totalNetEarnings - a.totalNetEarnings);
 
       const artist = await Artist.findById(artistId).select('name slug image').lean();

@@ -238,6 +238,7 @@ export async function queryStreamAnalytics({
   from = '',
   to = '',
   limit = 1000,
+  includeArtists = true,
 } = {}) {
   await connectToDatabase();
 
@@ -281,7 +282,8 @@ export async function queryStreamAnalytics({
           $group: {
             _id: '$releaseId',
             landrTrackId: { $first: '$landrTrackId' },
-            latestData: { $first: '$$ROOT' },
+            latestStreams: { $first: '$streams' },
+            latestDownloads: { $first: '$downloads' },
             totalStreams: { $max: '$streams.count' },
             totalDownloads: { $max: '$downloads.count' },
             latestDate: { $max: '$date' },
@@ -320,49 +322,51 @@ export async function queryStreamAnalytics({
         { $limit: 5 },
         { $sort: { _id: -1 } },
       ]),
-      Artist.aggregate([
-        {
-          $lookup: {
-            from: 'releases',
-            localField: '_id',
-            foreignField: 'artists',
-            as: 'releases',
-          },
-        },
-        { $match: { releases: { $ne: [] } } },
-        {
-          $lookup: {
-            from: 'streamdatas',
-            let: { releaseIds: '$releases._id' },
-            pipeline: [
-              { $match: { $expr: { $in: ['$releaseId', '$$releaseIds'] } } },
-              {
-                $group: {
-                  _id: '$releaseId',
-                  maxStreams: { $max: '$streams.count' },
-                  maxDownloads: { $max: '$downloads.count' },
-                },
+      includeArtists
+        ? Artist.aggregate([
+            {
+              $lookup: {
+                from: 'releases',
+                localField: '_id',
+                foreignField: 'artists',
+                as: 'releases',
               },
-            ],
-            as: 'releaseStreams',
-          },
-        },
-        { $match: { releaseStreams: { $ne: [] } } },
-        {
-          $project: {
-            _id: 1,
-            name: 1,
-            slug: 1,
-            image: 1,
-            releaseCount: { $size: '$releases' },
-            totalReleases: { $size: '$releases' },
-            trackedReleaseCount: { $size: '$releaseStreams' },
-            totalStreams: { $sum: '$releaseStreams.maxStreams' },
-            totalDownloads: { $sum: '$releaseStreams.maxDownloads' },
-          },
-        },
-        { $sort: { name: 1 } },
-      ]),
+            },
+            { $match: { releases: { $ne: [] } } },
+            {
+              $lookup: {
+                from: 'streamdatas',
+                let: { releaseIds: '$releases._id' },
+                pipeline: [
+                  { $match: { $expr: { $in: ['$releaseId', '$$releaseIds'] } } },
+                  {
+                    $group: {
+                      _id: '$releaseId',
+                      maxStreams: { $max: '$streams.count' },
+                      maxDownloads: { $max: '$downloads.count' },
+                    },
+                  },
+                ],
+                as: 'releaseStreams',
+              },
+            },
+            { $match: { releaseStreams: { $ne: [] } } },
+            {
+              $project: {
+                _id: 1,
+                name: 1,
+                slug: 1,
+                image: 1,
+                releaseCount: { $size: '$releases' },
+                totalReleases: { $size: '$releases' },
+                trackedReleaseCount: { $size: '$releaseStreams' },
+                totalStreams: { $sum: '$releaseStreams.maxStreams' },
+                totalDownloads: { $sum: '$releaseStreams.maxDownloads' },
+              },
+            },
+            { $sort: { name: 1 } },
+          ])
+        : Promise.resolve([]),
       artist && mongoose.Types.ObjectId.isValid(artist)
         ? Artist.findById(artist).select('name slug image').lean()
         : Promise.resolve(null),
@@ -395,8 +399,8 @@ export async function queryStreamAnalytics({
       totalDownloads: item.totalDownloads || 0,
       latestDate: item.latestDate,
       latestData: {
-        streams: item.latestData?.streams,
-        downloads: item.latestData?.downloads,
+        streams: item.latestStreams,
+        downloads: item.latestDownloads,
       },
     };
   });

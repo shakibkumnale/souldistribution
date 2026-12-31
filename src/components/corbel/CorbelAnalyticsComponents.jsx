@@ -47,9 +47,9 @@ function OdoDigit({ digit, reduced }) {
     return <span className="inline-block leading-none">{digit}</span>;
   }
   return (
-    <span className="inline-block h-[1em] overflow-hidden align-top leading-none" aria-hidden="true">
+    <span className="inline-block h-[1em] overflow-hidden leading-none" aria-hidden="true">
       <motion.span
-        className="flex flex-col"
+        className="flex flex-col items-center"
         initial={false}
         animate={{ y: `-${num * 10}%` }}
         transition={reduced ? { duration: 0 } : SPRING_SOFT}
@@ -83,7 +83,7 @@ export function CorbelLiveCounter({
         ) : null}
         <span className="relative h-2 w-2 rounded-full bg-[var(--cb-up)]" />
       </span>
-      <span className="font-bold tabular-nums text-[var(--cb-text)]" aria-hidden="true">
+      <span className="inline-flex items-center font-bold leading-none tabular-nums text-[var(--cb-text)]" aria-hidden="true">
         {formatted.split('').map((ch, idx) => (
           <OdoDigit key={`${idx}-${formatted.length}`} digit={ch} reduced={reduced} />
         ))}
@@ -91,7 +91,7 @@ export function CorbelLiveCounter({
       <span className="sr-only">
         {formatted} {label}
       </span>
-      <span className="cb-muted font-medium">{label}</span>
+      <span className="cb-muted font-medium leading-none">{label}</span>
     </div>
   );
 }
@@ -273,7 +273,8 @@ export function CorbelClipTabs({
     items.findIndex((it) => it.id === value)
   );
 
-  useIsomorphicLayoutEffect(() => {
+  useEffect(() => {
+    let rafId = 0;
     const update = () => {
       const track = trackRef.current;
       const activeEl = btnRefs.current[activeIdx];
@@ -286,9 +287,16 @@ export function CorbelClipTabs({
       const bottom = Math.max(0, tr.bottom - ar.bottom);
       setClip(`inset(${top.toFixed(1)}px ${right.toFixed(1)}px ${bottom.toFixed(1)}px ${left.toFixed(1)}px round 999px)`);
     };
-    update();
-    window.addEventListener('resize', update);
-    return () => window.removeEventListener('resize', update);
+    const scheduleUpdate = () => {
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(update);
+    };
+    scheduleUpdate();
+    window.addEventListener('resize', scheduleUpdate);
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', scheduleUpdate);
+    };
   }, [activeIdx, items.length]);
 
   return (

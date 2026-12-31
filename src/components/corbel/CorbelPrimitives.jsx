@@ -644,7 +644,7 @@ export function CorbelHandoff({
   const showLoadingView = loading && showSkeleton;
 
   return (
-    <div className={className}>
+    <div>
       <AnimatePresence mode="wait" initial={false}>
         {showLoadingView ? (
           <motion.div
@@ -653,6 +653,7 @@ export function CorbelHandoff({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={reduced ? REDUCED_FADE : CROSSFADE}
+            className={className}
           >
             {skeleton}
           </motion.div>
@@ -663,6 +664,7 @@ export function CorbelHandoff({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={reduced ? REDUCED_FADE : CROSSFADE}
+            className={className}
           >
             {children}
           </motion.div>
