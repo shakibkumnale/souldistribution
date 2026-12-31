@@ -67,7 +67,7 @@ export default function OptimizedImage({
         className={cn(
           'object-cover transition-opacity duration-300',
           isError ? 'grayscale opacity-60' : 'grayscale-0',
-          loading ? 'opacity-0' : 'opacity-100'
+          !priority && loading ? 'opacity-0' : 'opacity-100'
         )}
         style={{
           width: '100%',

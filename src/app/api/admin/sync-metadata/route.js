@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { requireAdminApi } from '@/lib/admin-auth';
 import { connectToDatabase } from '@/lib/db';
 import Pending from '@/models/Pending';
 import Release from '@/models/Release';
@@ -8,6 +9,7 @@ import {
   syncPendingMetadataBatch,
   resolvePendingItemManually,
 } from '@/lib/landr-importer';
+import { revalidateCatalogEvent } from '@/lib/revalidate';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -16,7 +18,9 @@ export const maxDuration = 60;
  * GET /api/admin/sync-metadata
  * Returns current pending metadata queue + counts of fallback releases/artists needing Spotify sync.
  */
-export async function GET() {
+export async function GET(request) {
+  const auth = await requireAdminApi(request);
+  if (!auth.ok) return auth.response;
   try {
     await connectToDatabase();
 
@@ -58,6 +62,8 @@ export async function GET() {
  * - { action: 'dismiss', pendingId } -> mark a pending item as failed/ignored
  */
 export async function POST(request) {
+  const auth = await requireAdminApi(request);
+  if (!auth.ok) return auth.response;
   try {
     await connectToDatabase();
     const body = await request.json();
@@ -67,6 +73,7 @@ export async function POST(request) {
       const limit = Math.min(30, Math.max(1, parseInt(body?.limit || '15', 10)));
       const skipIds = Array.isArray(body?.skipIds) ? body.skipIds : [];
       const result = await syncPendingMetadataBatch({ limit, skipIds, timeBudgetMs: 40000 });
+      revalidateCatalogEvent('metadata.synced', {});
       return NextResponse.json({ success: true, ...result });
     }
 
@@ -81,6 +88,7 @@ export async function POST(request) {
         pendingId: body.pendingId,
         spotifyTrackInput: body.spotifyTrackInput,
       });
+      revalidateCatalogEvent('metadata.synced', {});
       return NextResponse.json(result);
     }
 

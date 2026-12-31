@@ -26,7 +26,7 @@ export default function SpotifyPlaylistGrid({ playlists = [], className = '' }) 
       {playlists.map((playlist, index) => (
         <div 
           key={playlist.id || index}
-          className="group relative rounded-xl overflow-hidden bg-gradient-card transition-all duration-300 shadow-md hover:shadow-glow-accent"
+          className="group relative rounded-xl overflow-hidden bg-gradient-card transition-transform duration-300 shadow-md"
           onMouseEnter={() => setHoveredIndex(index)}
           onMouseLeave={() => setHoveredIndex(null)}
         >
@@ -36,19 +36,21 @@ export default function SpotifyPlaylistGrid({ playlists = [], className = '' }) 
               src={playlist.coverImage || '/images/placeholder-cover.jpg'}
               alt={playlist.title || 'Spotify Playlist'}
               fill
+              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
               className="object-cover transition-transform duration-300 group-hover:scale-105"
             />
             
             {/* Hover overlay with play button */}
             <div 
               className={`absolute inset-0 bg-black/60 flex items-center justify-center transition-opacity duration-300 ${
-                hoveredIndex === index ? 'opacity-100' : 'opacity-0'
+                hoveredIndex === index ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
               }`}
             >
               <Link 
                 href={playlist.spotifyUrl || '#'} 
                 target="_blank" 
                 rel="noopener noreferrer"
+                aria-label={`Open ${playlist.title || 'playlist'} on Spotify`}
                 className="flex items-center gap-2 px-4 py-2 rounded-full bg-green-600 text-white font-medium hover:bg-green-500 transition-colors"
               >
                 <span>Open in Spotify</span>

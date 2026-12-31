@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { requireAdminApi } from '@/lib/admin-auth';
 import { processSpotifyTrackResponse, findOrCreateArtistFromSpotify } from '@/lib/api';
 import { connectToDatabase } from '@/lib/db';
 import Artist from '@/models/Artist';
@@ -9,6 +10,8 @@ import Artist from '@/models/Artist';
  * Body should contain the raw Spotify track response
  */
 export async function POST(request) {
+  const auth = await requireAdminApi(request);
+  if (!auth.ok) return auth.response;
   try {
     const spotifyTrackData = await request.json();
     

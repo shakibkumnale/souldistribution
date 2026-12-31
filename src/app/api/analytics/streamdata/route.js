@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { requireAdminApi } from '@/lib/admin-auth';
 import { connectToDatabase } from '@/lib/db';
 import StreamData from '@/models/StreamData';
 
@@ -6,7 +7,9 @@ import StreamData from '@/models/StreamData';
  * DELETE /api/analytics/streamdata
  * Removes ALL records from the streamdatas collection.
  */
-export async function DELETE() {
+export async function DELETE(request) {
+  const auth = await requireAdminApi(request);
+  if (!auth.ok) return auth.response;
     try {
         await connectToDatabase();
         const result = await StreamData.deleteMany({});
@@ -27,7 +30,9 @@ export async function DELETE() {
  * GET /api/analytics/streamdata
  * Returns total count of stream data records.
  */
-export async function GET() {
+export async function GET(request) {
+  const auth = await requireAdminApi(request);
+  if (!auth.ok) return auth.response;
     try {
         await connectToDatabase();
         const count = await StreamData.countDocuments();

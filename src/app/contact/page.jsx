@@ -14,12 +14,12 @@ export const metadata = {
   description: 'Contact Soul Distribution for music distribution support, YouTube OAC services, or general inquiries. Our team is available to assist with all your music career needs.',
   keywords: ['contact', 'music distribution support', 'artist services', 'customer service'],
   alternates: {
-    canonical: '/contact',
+    canonical: 'https://souldistribution.in/contact',
   },
   openGraph: {
     title: 'Contact Soul Distribution',
     description: 'Reach out to our team for personalized support with your music distribution needs. Fast response times guaranteed.',
-    url: '/contact',
+    url: 'https://souldistribution.in/contact',
     type: 'website',
     images: [
       {
@@ -42,7 +42,7 @@ export default function ContactPage() {
     name: 'Soul Distribution',
     email: 'shakibkumnali@gmail.com',
     telephone: '+91 8291121080',
-    url: 'https://souldistribution.com',
+    url: 'https://souldistribution.in',
     address: {
       '@type': 'PostalAddress',
       addressLocality: 'Thane',

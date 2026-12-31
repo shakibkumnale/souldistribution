@@ -240,7 +240,7 @@ export default function ArtistForm({ initialData, onSubmit, onCancel = null }) {
               {fetchingMeta ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
             </Button>
           </div>
-          {metaMessage && <p className="text-xs text-purple-300">{metaMessage}</p>}
+          {metaMessage && <p className="text-xs text-[var(--cb-primary-ink)]">{metaMessage}</p>}
         </div>
         
         <div className="space-y-2">

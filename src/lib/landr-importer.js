@@ -6,6 +6,7 @@ import RevenueData from '@/models/RevenueData';
 import StreamData from '@/models/StreamData';
 import Pending from '@/models/Pending';
 import { generateSlug } from '@/lib/utils';
+import { buildSeoArtistBio, buildSeoReleaseDescription } from '@/lib/seo-copy';
 import {
   SpotifyClient,
   SpotifyRateLimitError,
@@ -284,9 +285,11 @@ class CatalogIndex {
     }
 
     const slug = makeUniqueSlug(name, this.usedArtistSlugs, 'artist', spId);
-    const bio = fullSpotifyArtist
-      ? `${name} is an independent artist distributed by Soul Distribution${fullSpotifyArtist.genres?.length ? ` (${fullSpotifyArtist.genres.slice(0, 3).join(', ')})` : ''}.`
-      : `${name} is an independent artist distributed by Soul Distribution.`;
+    const bio = buildSeoArtistBio({
+      name,
+      genres: fullSpotifyArtist?.genres || [],
+      seed: spId || slug,
+    });
 
     const created = await this.ArtistModel.create({
       name,
@@ -335,7 +338,7 @@ class CatalogIndex {
     const created = await this.ArtistModel.create({
       name: clean,
       slug,
-      bio: `${clean} is an independent artist distributed by Soul Distribution.`,
+      bio: buildSeoArtistBio({ name: clean, seed: slug }),
       image: PLACEHOLDER_ARTIST_IMAGE,
       featured: false,
       needsSpotifySync: true,
@@ -368,11 +371,12 @@ class CatalogIndex {
 
 export const ACTIVE_PENDING_STATUS = { $nin: ['resolved', 'failed'] };
 
-function buildReleaseDescription(title, artistNames = []) {
-  const names = artistNames.filter(Boolean).join(', ');
-  return names
-    ? `"${title}" by ${names}, distributed by Soul Distribution.`
-    : `"${title}", distributed by Soul Distribution.`;
+function buildReleaseDescription(title, artistNames = [], meta = {}) {
+  return buildSeoReleaseDescription({
+    title,
+    artistNames,
+    ...meta,
+  });
 }
 
 async function resolvePendingTrendsForRelease(catalog, release, models = { Release, StreamData, Pending }) {
@@ -1806,7 +1810,11 @@ async function applyArtistMetadataResult(artist, releases, client, dbModels) {
     (!artist.bio || artist.bio.includes('is an independent artist distributed by Soul Distribution')) &&
     nextSpotifyData.genres?.length > 0
   ) {
-    updates.bio = `${artist.name} is an independent artist distributed by Soul Distribution (${nextSpotifyData.genres.slice(0, 3).join(', ')}).`;
+    updates.bio = buildSeoArtistBio({
+      name: artist.name,
+      genres: nextSpotifyData.genres || [],
+      seed: artist.slug || String(artist._id),
+    });
   }
 
   const updatedDoc = await dbModels.Artist.findByIdAndUpdate(

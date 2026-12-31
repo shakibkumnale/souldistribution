@@ -2,79 +2,131 @@ import { NextResponse } from 'next/server';
 import { jwtVerify } from 'jose';
 
 export async function middleware(request) {
-  // Get the pathname of the request (e.g. /admin)
   const { pathname } = request.nextUrl;
-  
-  // Initialize the response
-  let response = NextResponse.next();
-  
-  // Apply caching based on route patterns
-  if (pathname.match(/\.(jpe?g|png|gif|svg|webp|ico|woff2?|ttf|eot)$/i)) {
-    // Static assets cache for 1 week (604800s)
-    response.headers.set('Cache-Control', 'public, max-age=604800, immutable');
-  } else if (pathname.startsWith('/api')) {
-    // API responses should not be cached by default
-    response.headers.set('Cache-Control', 'no-store, must-revalidate');
-  } else if (pathname === '/' || pathname === '/about' || pathname === '/contact' || pathname === '/services') {
-    // Main marketing pages - cache for 1 hour but validate freshness (3600s)
-    response.headers.set('Cache-Control', 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400');
-  } else if (pathname.startsWith('/artists') || pathname.startsWith('/releases')) {
-    // Content pages - cache for 30 minutes but check for updates (1800s)
-    response.headers.set('Cache-Control', 'public, max-age=1800, s-maxage=3600, stale-while-revalidate=86400');
-  } else if (!pathname.startsWith('/admin') && !pathname.startsWith('/login')) {
-    // Default caching for all other public pages - 10 minutes (600s)
-    response.headers.set('Cache-Control', 'public, max-age=600, s-maxage=3600, stale-while-revalidate=7200');
-  }
-  
-  // Check if the pathname starts with /admin
+
   const isAdminRoute = pathname.startsWith('/admin');
-  
-  // If it's an admin route, verify the auth token
-  if (isAdminRoute) {
-    // Get the token from cookies
+  const isProtectedMutation =
+    (pathname === '/api/artists' ||
+      pathname.startsWith('/api/artists/') ||
+      pathname === '/api/releases' ||
+      pathname.startsWith('/api/releases/')) &&
+    request.method !== 'GET' &&
+    request.method !== 'HEAD';
+  const isAdminApiRoute =
+    pathname.startsWith('/api/admin') ||
+    pathname === '/api/dashboard/stats' ||
+    pathname.startsWith('/api/spotify') ||
+    pathname === '/api/analytics/upload' ||
+    pathname === '/api/analytics/revenue/upload' ||
+    pathname === '/api/analytics/revenue/import' ||
+    pathname === '/api/analytics/streamdata' ||
+    isProtectedMutation;
+  const isAuthPage = pathname === '/login' || pathname === '/unauthorized';
+
+  // Admin routes & admin APIs require a verified admin JWT cookie
+  if (isAdminRoute || isAdminApiRoute) {
     const token = request.cookies.get('auth-token')?.value;
-    
-    // If there's no token, redirect to login
+
     if (!token) {
-      return NextResponse.redirect(new URL('/login', request.url));
+      if (isAdminApiRoute) {
+        const res = NextResponse.json(
+          { error: 'Authentication required' },
+          { status: 401 }
+        );
+        res.headers.set('X-Robots-Tag', 'noindex, nofollow');
+        return res;
+      }
+      const res = NextResponse.redirect(new URL('/login', request.url));
+      res.headers.set('X-Robots-Tag', 'noindex, nofollow');
+      return res;
     }
-    
+
     try {
-      // Verify the token using jose instead of jsonwebtoken (better for Edge runtime)
-      const secret = process.env.ADMIN_SECRET_TOKEN || 'fallback_secret_token';
+      const secret =
+        process.env.ADMIN_SECRET_TOKEN ||
+        (process.env.NODE_ENV === 'production' ? '' : 'dev_only_local_secret');
+      if (!secret) {
+        throw new Error('Missing ADMIN_SECRET_TOKEN');
+      }
       const { payload } = await jwtVerify(
         token,
         new TextEncoder().encode(secret)
       );
-      
-      // Check if the user is an admin
-      if (!payload || !payload.isAdmin) {
-        return NextResponse.redirect(new URL('/unauthorized', request.url));
+
+      const adminUsername =
+        process.env.ADMIN_USERNAME ||
+        (process.env.NODE_ENV === 'production' ? '' : 'shakibkumnale');
+      if (!adminUsername || !payload || !payload.isAdmin || payload.username !== adminUsername) {
+        if (isAdminApiRoute) {
+          const res = NextResponse.json(
+            { error: 'Admin access required' },
+            { status: 403 }
+          );
+          res.headers.set('X-Robots-Tag', 'noindex, nofollow');
+          return res;
+        }
+        const res = NextResponse.redirect(new URL('/unauthorized', request.url));
+        res.headers.set('X-Robots-Tag', 'noindex, nofollow');
+        return res;
       }
-      
-      // Check if username matches the expected admin username
-      const adminUsername = process.env.ADMIN_USERNAME || 'shakibkumnale';
-      if (payload.username !== adminUsername) {
-        return NextResponse.redirect(new URL('/unauthorized', request.url));
-      }
-      
-      // Admin routes should never be cached
-      response.headers.set('Cache-Control', 'no-store, max-age=0, must-revalidate');
-      
-      // Return the response
+
+      const response = NextResponse.next();
+      response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+      response.headers.set('X-Robots-Tag', 'noindex, nofollow');
       return response;
     } catch {
-      // If token verification fails, redirect to login
-      return NextResponse.redirect(new URL('/login', request.url));
+      if (isAdminApiRoute) {
+        const res = NextResponse.json(
+          { error: 'Invalid or expired authentication token' },
+          { status: 401 }
+        );
+        res.headers.set('X-Robots-Tag', 'noindex, nofollow');
+        return res;
+      }
+      const res = NextResponse.redirect(new URL('/login', request.url));
+      res.headers.set('X-Robots-Tag', 'noindex, nofollow');
+      return res;
     }
   }
-  
-  // Return the response with appropriate cache headers
+
+  const response = NextResponse.next();
+
+  if (isAuthPage) {
+    response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+    return response;
+  }
+
+  const isPublicCacheableGetApi =
+    (request.method === 'GET' || request.method === 'HEAD') &&
+    (pathname === '/api/analytics' ||
+      pathname === '/api/artists' ||
+      pathname.startsWith('/api/artists/') ||
+      pathname === '/api/releases' ||
+      pathname.startsWith('/api/releases/'));
+
+  if (pathname.match(/\.(jpe?g|png|gif|svg|webp|avif|ico|woff2?|ttf|eot)$/i)) {
+    response.headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+  } else if (pathname.startsWith('/api/og')) {
+    response.headers.set('Cache-Control', 'public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800');
+  } else if (isPublicCacheableGetApi) {
+    // Allow route handler to set scoped public s-maxage / no-store headers (e.g. admin session bypass)
+    response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+  } else if (pathname.startsWith('/api')) {
+    response.headers.set('Cache-Control', 'no-store, must-revalidate');
+    response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+  } else if (pathname === '/' || pathname === '/about' || pathname === '/contact' || pathname === '/services') {
+    response.headers.set('Cache-Control', 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400');
+  } else if (pathname.startsWith('/artists') || pathname.startsWith('/releases')) {
+    response.headers.set('Cache-Control', 'public, max-age=1800, s-maxage=3600, stale-while-revalidate=86400');
+  } else {
+    response.headers.set('Cache-Control', 'public, max-age=600, s-maxage=3600, stale-while-revalidate=7200');
+  }
+
   return response;
 }
 
 export const config = {
-  // Specify which paths this middleware should run on
   matcher: [
     '/((?!_next/static|_next/image|favicon.ico).*)',
   ],

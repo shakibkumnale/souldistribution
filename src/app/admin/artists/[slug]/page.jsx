@@ -15,6 +15,7 @@ import { format } from 'date-fns';
 import ArtistForm from '@/components/admin/ArtistForm';
 import ReleasesTable from '@/components/admin/ReleasesTable';
 import { useToast } from '@/components/ui/use-toast';
+import { CorbelModal } from '@/components/corbel/CorbelPrimitives';
 
 export default function ArtistDetailPage() {
   const params = useParams();
@@ -257,23 +258,18 @@ export default function ArtistDetailPage() {
         </div>
       </div>
 
-      {showEditModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 overflow-y-auto">
-          <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-xl font-bold">Edit {artist.name}</h2>
-              <Button variant="ghost" size="icon" onClick={() => setShowEditModal(false)}>
-                <X className="h-5 w-5" />
-              </Button>
-            </div>
-            <ArtistForm
-              initialData={artist}
-              onSubmit={handleArtistSubmit}
-              onCancel={() => setShowEditModal(false)}
-            />
-          </div>
-        </div>
-      )}
+      <CorbelModal
+        open={showEditModal}
+        onClose={() => setShowEditModal(false)}
+        title={`Edit ${artist.name}`}
+        maxWidth="max-w-3xl"
+      >
+        <ArtistForm
+          initialData={artist}
+          onSubmit={handleArtistSubmit}
+          onCancel={() => setShowEditModal(false)}
+        />
+      </CorbelModal>
       
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
         <div className="md:col-span-1">

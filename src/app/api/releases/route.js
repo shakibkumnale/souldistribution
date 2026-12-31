@@ -1,9 +1,12 @@
 import { NextResponse } from 'next/server';
+import { requireAdminApi } from '@/lib/admin-auth';
 import { connectToDatabase } from '@/lib/db';
 import Release from '@/models/Release';
 import Artist from '@/models/Artist';
 import mongoose from 'mongoose';
 import { serializeMongoDB } from '@/lib/utils';
+import { PUBLIC_ARTIST_REF_SELECT } from '@/lib/cache-tags';
+import { revalidateCatalogEvent } from '@/lib/revalidate';
 
 // Helper function to ensure all MongoDB ObjectIds are properly serialized
 function serializeObjectId(obj) {
@@ -60,16 +63,16 @@ export async function GET(request) {
 
     const { searchParams } = new URL(request.url);
     const fetchAll = searchParams.get('fetchAll') === 'true';
-    const limit = parseInt(searchParams.get('limit') || '20');
-    const page = parseInt(searchParams.get('page') || '1');
-    const featured = searchParams.get('featured') === 'true' || true;
+    const limit = Math.min(500, Math.max(1, parseInt(searchParams.get('limit') || '20', 10) || 20));
+    const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10) || 1);
+    const featuredParam = searchParams.get('featured');
     const artistId = searchParams.get('artistId');
     const type = searchParams.get('type');
 
     // Build query
     const query = {};
 
-    if (!featured) {
+    if (featuredParam === 'true') {
       query.featured = true;
     }
 
@@ -83,9 +86,9 @@ export async function GET(request) {
 
     const skip = (page - 1) * limit;
 
-    // Fetch releases, optionally skipping pagination
+    // Populate ONLY public artist reference fields (never expose plans/paymentHistory)
     let releasesQuery = Release.find(query)
-      .populate('artists')
+      .populate('artists', PUBLIC_ARTIST_REF_SELECT)
       .sort({ releaseDate: -1 });
 
     // Only apply pagination if we're not fetching all records
@@ -146,6 +149,8 @@ export async function GET(request) {
  * Create a new release
  */
 export async function POST(request) {
+  const auth = await requireAdminApi(request);
+  if (!auth.ok) return auth.response;
   try {
     await connectToDatabase();
 
@@ -243,6 +248,12 @@ export async function POST(request) {
     // Create release
     const release = new Release(body);
     await release.save();
+
+    revalidateCatalogEvent('release.changed', {
+      id: release._id.toString(),
+      slug: release.slug,
+      artistIds: (release.artists || []).map((id) => id.toString()),
+    });
 
     return NextResponse.json(serializeMongoDB(release.toObject()));
   } catch {

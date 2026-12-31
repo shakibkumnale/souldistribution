@@ -1,84 +1,85 @@
 'use client';
 
 import { useState } from 'react';
-import { Youtube, Loader } from 'lucide-react';
+import Image from 'next/image';
+import { Youtube, Play } from 'lucide-react';
 
-export default function YouTubeEmbed({ 
-  videoId, 
+function extractYouTubeId(videoId) {
+  try {
+    if (!videoId) return null;
+    if (videoId.includes('youtube.com') || videoId.includes('youtu.be')) {
+      const url = new URL(videoId);
+      if (url.hostname.includes('youtube.com') && url.pathname.includes('watch')) {
+        return url.searchParams.get('v');
+      }
+      if (url.hostname.includes('youtu.be')) {
+        return url.pathname.split('/')[1];
+      }
+      if (url.pathname.includes('embed')) {
+        return url.pathname.split('/')[2];
+      }
+    }
+    return videoId;
+  } catch {
+    return null;
+  }
+}
+
+export default function YouTubeEmbed({
+  videoId,
   title = 'YouTube Video',
   aspectRatio = '16/9',
-  className = ''
+  className = '',
 }) {
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState(null);
-  
-  // Extract video ID from URL if needed
-  const getVideoId = () => {
-    try {
-      if (!videoId) return null;
-      
-      // If it looks like a full YouTube URL
-      if (videoId.includes('youtube.com') || videoId.includes('youtu.be')) {
-        const url = new URL(videoId);
-        
-        // Handle youtube.com/watch?v=VIDEO_ID
-        if (url.hostname.includes('youtube.com') && url.pathname.includes('watch')) {
-          return url.searchParams.get('v');
-        }
-        
-        // Handle youtu.be/VIDEO_ID
-        if (url.hostname.includes('youtu.be')) {
-          return url.pathname.split('/')[1];
-        }
-        
-        // Handle youtube.com/embed/VIDEO_ID
-        if (url.pathname.includes('embed')) {
-          return url.pathname.split('/')[2];
-        }
-      }
-      
-      // Assume it's already just the ID
-      return videoId;
-    } catch (err) {
-      setError('Invalid YouTube URL');
-      return null;
-    }
-  };
-  
-  const embedId = getVideoId();
-  
-  const handleIframeLoad = () => {
-    setIsLoading(false);
-  };
-  
-  if (error || !embedId) {
+  const [loaded, setLoaded] = useState(false);
+  const embedId = extractYouTubeId(videoId);
+
+  if (!embedId) {
     return (
-      <div className={`flex flex-col items-center justify-center p-8 rounded-xl bg-gradient-card ${className}`}>
-        <Youtube className="w-10 h-10 text-red-500 mb-3" />
-        <p className="text-gray-300">Failed to load YouTube video</p>
-        {error && <p className="text-sm text-gray-500 mt-1">{error}</p>}
+      <div className={`flex flex-col items-center justify-center p-8 rounded-[18px] bg-[var(--cb-well)] ${className}`}>
+        <Youtube className="w-10 h-10 text-red-500 mb-3" aria-hidden="true" />
+        <p className="cb-muted">Failed to load YouTube video</p>
       </div>
     );
   }
-  
+
   return (
-    <div className={`relative bg-gradient-card rounded-xl overflow-hidden ${className}`} style={{ aspectRatio }}>
-      {isLoading && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center z-10 gap-2">
-          <Loader className="w-8 h-8 text-red-500 animate-spin" />
-          <p className="text-sm text-gray-400">Loading video...</p>
-        </div>
+    <div
+      className={`relative rounded-[18px] overflow-hidden bg-[#121212] shadow-[inset_0_0_0_1px_var(--cb-line)] ${className}`}
+      style={{ aspectRatio }}
+    >
+      {loaded ? (
+        <iframe
+          src={`https://www.youtube-nocookie.com/embed/${embedId}?autoplay=1&rel=0`}
+          title={title}
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+          allowFullScreen
+          className="absolute inset-0 w-full h-full border-0"
+        />
+      ) : (
+        <button
+          type="button"
+          onClick={() => setLoaded(true)}
+          aria-label={`Play video: ${title}`}
+          className="relative w-full h-full block group cursor-pointer text-left"
+        >
+          <Image
+            src={`https://i.ytimg.com/vi/${embedId}/hqdefault.jpg`}
+            alt={title}
+            fill
+            sizes="(max-width: 768px) 100vw, 50vw"
+            className="object-cover"
+          />
+          <div className="absolute inset-0 bg-black/35 group-hover:bg-black/25 transition-opacity flex flex-col items-center justify-center gap-3 p-4">
+            <span className="inline-flex items-center justify-center w-14 h-14 rounded-full bg-white text-[#121212] shadow-lg transition-transform duration-200 group-hover:scale-105">
+              <Play className="w-6 h-6 fill-current ml-0.5" aria-hidden="true" />
+            </span>
+            <span className="px-3 py-1 rounded-full bg-black/75 text-white text-xs sm:text-sm font-medium line-clamp-1 max-w-[90%]">
+              {title}
+            </span>
+          </div>
+        </button>
       )}
-      
-      <iframe
-        src={`https://www.youtube.com/embed/${embedId}?rel=0`}
-        title={title}
-        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-        allowFullScreen
-        className="absolute inset-0 w-full h-full"
-        onLoad={handleIframeLoad}
-        style={{ opacity: isLoading ? 0 : 1, transition: 'opacity 0.3s ease' }}
-      ></iframe>
     </div>
   );
-} 
+}

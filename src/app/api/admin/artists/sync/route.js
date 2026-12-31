@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
+import { requireAdminApi } from '@/lib/admin-auth';
 import { connectToDatabase } from '@/lib/db';
-import { invalidateDbCacheByPattern } from '@/lib/db-cache';
+import { revalidateCatalogEvent } from '@/lib/revalidate';
 import {
   syncSingleArtistMetadata,
   syncArtistsMetadataBatch,
@@ -15,6 +16,8 @@ export const maxDuration = 60;
  * - { limit?, skipIds?, artistIds? } -> 429-safe batch update across all artists
  */
 export async function POST(request) {
+  const auth = await requireAdminApi(request);
+  if (!auth.ok) return auth.response;
   try {
     await connectToDatabase();
     const body = await request.json().catch(() => ({}));
@@ -24,7 +27,10 @@ export async function POST(request) {
         artistId: body.artistId,
         spotifyArtistInput: body.spotifyArtistInput || '',
       });
-      invalidateDbCacheByPattern(/^artists:/);
+      revalidateCatalogEvent('artist.changed', {
+        id: body.artistId,
+        slug: result?.artist?.slug,
+      });
       const res = NextResponse.json(result);
       res.headers.set('Cache-Control', 'no-store');
       return res;
@@ -40,7 +46,7 @@ export async function POST(request) {
       skipIds,
       timeBudgetMs: 40000,
     });
-    invalidateDbCacheByPattern(/^artists:/);
+    revalidateCatalogEvent('metadata.synced', {});
 
     const res = NextResponse.json({ success: true, ...result });
     res.headers.set('Cache-Control', 'no-store');

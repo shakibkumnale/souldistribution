@@ -1,47 +1,46 @@
 import { NextResponse } from 'next/server';
+import { requireAdminApi } from '@/lib/admin-auth';
 import { connectToDatabase } from '@/lib/db';
 import RevenueData from '@/models/RevenueData';
-
-// Simplified authentication - in a real app, implement proper auth checks
-async function checkAdminPermission() {
-  // For development, return true to allow access
-  // In production, implement proper authentication
-  return true;
-}
+import ReportUpload from '@/models/ReportUpload';
 
 export async function GET(request) {
+  const auth = await requireAdminApi(request);
+  if (!auth.ok) return auth.response;
   try {
-    // Check admin authentication - simplified version
-    const isAdmin = await checkAdminPermission();
-    
-    if (!isAdmin) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-    
     await connectToDatabase();
     
-    // Aggregate reports by file name with entry counts
-    const reports = await RevenueData.aggregate([
-      { 
-        $group: {
-          _id: '$reportFile',
-          filename: { $first: '$reportFile' },
-          uploadDate: { $max: '$uploadDate' },
-          entriesCount: { $sum: 1 },
-          totalNetEarnings: { $sum: '$netEarnings' },
-          totalGrossEarnings: { $sum: '$grossEarnings' },
-          totalQuantity: { $sum: '$quantity' }
-        }
-      },
-      { $sort: { uploadDate: -1 } }
+    const [reports, uploadHistory] = await Promise.all([
+      RevenueData.aggregate([
+        { 
+          $group: {
+            _id: '$reportFile',
+            filename: { $first: '$reportFile' },
+            uploadDate: { $max: '$uploadDate' },
+            reportingPeriodStart: { $min: '$reportingPeriodStart' },
+            reportingPeriodEnd: { $max: '$reportingPeriodEnd' },
+            entriesCount: { $sum: 1 },
+            totalNetEarnings: { $sum: '$netEarnings' },
+            totalGrossEarnings: { $sum: '$grossEarnings' },
+            totalQuantity: { $sum: '$quantity' }
+          }
+        },
+        { $sort: { uploadDate: -1 } }
+      ]),
+      ReportUpload.find({})
+        .sort({ uploadedAt: -1 })
+        .limit(50)
+        .lean(),
     ]);
     
-    return NextResponse.json({ reports });
+    const res = NextResponse.json({ reports, uploadHistory });
+    res.headers.set('Cache-Control', 'no-store');
+    return res;
   } catch (error) {
     console.error('Error fetching revenue reports:', error);
     return NextResponse.json(
-      { error: 'Failed to fetch revenue reports', message: error.message },
+      { error: 'Failed to fetch revenue reports' },
       { status: 500 }
     );
   }
-} 
+}

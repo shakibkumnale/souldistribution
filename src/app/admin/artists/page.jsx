@@ -12,6 +12,7 @@ import { useToast } from '@/components/ui/use-toast';
 import { generateSlug } from '@/lib/utils';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useRefresh } from '@/lib/refresh-context';
+import { CorbelModal } from '@/components/corbel/CorbelPrimitives';
 import {
   Plus,
   RefreshCw,
@@ -336,14 +337,14 @@ export default function AdminArtists() {
               disabled={isLoading || artists.length === 0}
               className="flex items-center gap-1.5"
             >
-              <Sparkles className="h-4 w-4 text-purple-400" />
+              <Sparkles className="h-4 w-4 text-[var(--cb-primary-ink)]" />
               Update All Artists
             </Button>
           )}
 
-          <Button
+          <button
             type="button"
-            className="flex items-center gap-1 bg-purple-600 hover:bg-purple-700"
+            className="cb-btn cb-btn-ink cb-btn-sm"
             onClick={() => {
               setEditingArtist(null);
               setShowAddForm(true);
@@ -351,43 +352,37 @@ export default function AdminArtists() {
           >
             <Plus className="h-4 w-4" />
             Add Artist
-          </Button>
+          </button>
         </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <Card>
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <p className="text-xs text-gray-400">Total Artists</p>
-              <p className="text-2xl font-bold">{artists.length}</p>
-            </div>
-            <Users className="h-6 w-6 text-purple-400" />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <p className="text-xs text-gray-400">Artists With Followers Data</p>
-              <p className="text-2xl font-bold text-green-400">{withFollowersCount}</p>
-            </div>
-            <CheckCircle2 className="h-6 w-6 text-green-400" />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <p className="text-xs text-gray-400">Missing / Placeholder Photos</p>
-              <p className="text-2xl font-bold text-amber-400">{missingPicsCount}</p>
-            </div>
-            <AlertCircle className="h-6 w-6 text-amber-400" />
-          </CardContent>
-        </Card>
+        <div className="cb-tile cb-sky p-4 flex items-center justify-between">
+          <div>
+            <p className="text-xs cb-muted font-semibold">Total Artists</p>
+            <p className="text-2xl font-bold mt-0.5">{artists.length}</p>
+          </div>
+          <Users className="h-6 w-6" />
+        </div>
+        <div className="cb-tile cb-mint p-4 flex items-center justify-between">
+          <div>
+            <p className="text-xs cb-muted font-semibold">Artists With Followers Data</p>
+            <p className="text-2xl font-bold mt-0.5">{withFollowersCount}</p>
+          </div>
+          <CheckCircle2 className="h-6 w-6" />
+        </div>
+        <div className="cb-tile cb-coral p-4 flex items-center justify-between">
+          <div>
+            <p className="text-xs cb-muted font-semibold">Missing / Placeholder Photos</p>
+            <p className="text-2xl font-bold mt-0.5">{missingPicsCount}</p>
+          </div>
+          <AlertCircle className="h-6 w-6" />
+        </div>
       </div>
 
       {bulkStatus && (
-        <Alert className="bg-purple-900/30 border-purple-700 text-purple-100">
-          <CheckCircle2 className="h-4 w-4 text-purple-400" />
+        <Alert className="bg-[var(--cb-primary-soft)] border-[var(--cb-line-2)] text-[var(--cb-primary-ink)]">
+          <CheckCircle2 className="h-4 w-4" />
           <AlertDescription>{bulkStatus}</AlertDescription>
         </Alert>
       )}
@@ -433,7 +428,7 @@ export default function AdminArtists() {
                 return (
                   <div
                     key={artist._id ? artist._id.toString() : `artist-${artist.name}`}
-                    className="border border-gray-800 rounded-lg p-3 sm:p-4 bg-gray-900/40 flex flex-col justify-between gap-3"
+                    className="border border-[var(--cb-line)] rounded-2xl p-3 sm:p-4 cb-well flex flex-col justify-between gap-3"
                   >
                     <div>
                       <div className="flex items-start justify-between gap-2">
@@ -445,16 +440,16 @@ export default function AdminArtists() {
                               e.currentTarget.onerror = null;
                               e.currentTarget.src = '/images/placeholder-artist.jpg';
                             }}
-                            className="h-12 w-12 flex-shrink-0 rounded-full object-cover border border-gray-700"
+                            className="h-12 w-12 flex-shrink-0 rounded-full object-cover border border-[var(--cb-line-2)]"
                           />
                           <div className="min-w-0 flex-1">
                             <Link
                               href={`/admin/artists/${artist.slug}`}
-                              className="font-semibold hover:text-purple-400 block truncate"
+                              className="font-semibold hover:text-[var(--cb-primary-ink)] block truncate"
                             >
                               {artist.name}
                             </Link>
-                            <p className="text-xs text-gray-400 truncate">
+                            <p className="text-xs cb-faint truncate">
                               {artist.spotifyData?.genres?.[0] || (artist.spotifyArtistId ? `ID: ${artist.spotifyArtistId}` : 'No Spotify ID')}
                             </p>
                           </div>
@@ -466,7 +461,7 @@ export default function AdminArtists() {
                             variant="ghost"
                             size="icon"
                             onClick={() => router.push(`/admin/artists/${artist.slug}`)}
-                            className="text-blue-400 hover:text-blue-300 h-8 w-8"
+                            className="text-[var(--cb-primary-ink)] h-8 w-8"
                             title="View Artist"
                           >
                             <Eye className="h-4 w-4" />
@@ -476,7 +471,7 @@ export default function AdminArtists() {
                             variant="ghost"
                             size="icon"
                             onClick={() => handleEdit(artist)}
-                            className="text-purple-400 hover:text-purple-300 h-8 w-8"
+                            className="text-[var(--cb-primary-ink)] h-8 w-8"
                             title="Edit Artist"
                           >
                             <Edit2 className="h-4 w-4" />
@@ -486,7 +481,7 @@ export default function AdminArtists() {
                             variant="ghost"
                             size="icon"
                             onClick={() => handleDelete(artist._id)}
-                            className="text-red-400 hover:text-red-300 h-8 w-8"
+                            className="text-[var(--cb-down)] h-8 w-8"
                             title="Delete Artist"
                           >
                             <Trash2 className="h-4 w-4" />
@@ -494,33 +489,33 @@ export default function AdminArtists() {
                         </div>
                       </div>
 
-                      <div className="mt-3 pt-2 border-t border-gray-800/80 flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div className="mt-3 pt-2 border-t border-[var(--cb-line)] flex flex-wrap items-center justify-between gap-2 text-xs">
                         <div>
-                          <span className="text-gray-400">Followers: </span>
-                          <span className="font-semibold text-gray-100">{followersVal}</span>
+                          <span className="cb-faint">Followers: </span>
+                          <span className="font-semibold">{followersVal}</span>
                         </div>
                         <div className="flex items-center gap-1.5">
                           {artist.metadataSource && (
-                            <Badge variant="outline" className="text-[10px] border-gray-700 text-gray-300">
+                            <Badge variant="outline" className="text-[10px] border-[var(--cb-line-2)]">
                               {artist.metadataSource}
                             </Badge>
                           )}
                         </div>
                       </div>
-                      <p className="text-[11px] text-gray-500 mt-1">
+                      <p className="text-[11px] cb-faint mt-1">
                         Last fetched: {formatFetchTimestamp(lastFetched)}
                       </p>
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-gray-800/80">
+                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--cb-line)]">
                       <div className="flex flex-wrap gap-1">
                         {!artist.plans || artist.plans.length === 0 ? (
-                          <span className="text-xs text-gray-500 italic">No active plans</span>
+                          <span className="text-xs cb-faint italic">No active plans</span>
                         ) : (
                           artist.plans.map((plan, index) => (
                             <span
                               key={index}
-                              className="px-1.5 py-0.5 text-[11px] rounded bg-gray-800 border border-gray-700 text-green-400"
+                              className="px-2 py-0.5 text-[11px] rounded-full bg-[var(--cb-up-soft)] text-[var(--cb-up)] font-medium"
                             >
                               {plan.type.toUpperCase()} ({plan.paymentStatus})
                             </span>
@@ -553,32 +548,25 @@ export default function AdminArtists() {
         </CardContent>
       </Card>
 
-      {showAddForm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 overflow-y-auto">
-          <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-xl font-bold">
-                {editingArtist ? `Edit Artist: ${editingArtist.name}` : 'Add New Artist'}
-              </h2>
-              <Button type="button" variant="ghost" size="icon" onClick={closeModal}>
-                <X className="h-5 w-5" />
-              </Button>
-            </div>
-            <ArtistForm
-              artist={editingArtist}
-              onCancel={closeModal}
-              onSuccess={(saved) => {
-                closeModal();
-                fetchArtists({ silent: true });
-                toast({
-                  title: editingArtist ? 'Artist Updated' : 'Artist Added',
-                  description: `${saved?.name || 'Artist'} saved successfully.`,
-                });
-              }}
-            />
-          </div>
-        </div>
-      )}
+      <CorbelModal
+        open={showAddForm}
+        onClose={closeModal}
+        title={editingArtist ? `Edit Artist: ${editingArtist.name}` : 'Add New Artist'}
+        maxWidth="max-w-2xl"
+      >
+        <ArtistForm
+          artist={editingArtist}
+          onCancel={closeModal}
+          onSuccess={(saved) => {
+            closeModal();
+            fetchArtists({ silent: true });
+            toast({
+              title: editingArtist ? 'Artist Updated' : 'Artist Added',
+              description: `${saved?.name || 'Artist'} saved successfully.`,
+            });
+          }}
+        />
+      </CorbelModal>
     </div>
   );
 }
@@ -1037,30 +1025,30 @@ function ArtistForm({ artist, onSuccess, onCancel }) {
         </label>
       </div>
 
-      <div className="space-y-3 pt-2 border-t border-gray-800">
+      <div className="space-y-3 pt-2 border-t border-[var(--cb-line)]">
         <div className="flex justify-between items-center">
           <h3 className="text-base font-medium">Plans</h3>
           <Button
             type="button"
             size="sm"
             onClick={() => setShowAddPlan(true)}
-            className="bg-green-600 hover:bg-green-700"
+            className="cb-btn cb-btn-ink cb-btn-sm"
           >
             Add Plan
           </Button>
         </div>
 
         {showAddPlan && (
-          <div className="p-4 border border-gray-700 rounded-lg space-y-4">
+          <div className="p-4 border border-[var(--cb-line)] cb-well rounded-2xl space-y-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-200">
+                <label className="block text-sm font-medium cb-muted">
                   Plan Type
                 </label>
                 <select
                   value={newPlan.type}
                   onChange={handlePlanTypeChange}
-                  className="mt-1 block w-full rounded-md border bg-gray-800 border-gray-700 px-3 py-2 text-sm text-white"
+                  className="cb-input mt-1 text-sm"
                 >
                   <option value="">Select a plan</option>
                   <option value="basic">Basic Plan (₹99)</option>
@@ -1070,13 +1058,13 @@ function ArtistForm({ artist, onSuccess, onCancel }) {
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-200">
+                <label className="block text-sm font-medium cb-muted">
                   Payment Status
                 </label>
                 <select
                   value={newPlan.paymentStatus}
                   onChange={(e) => setNewPlan(prev => ({ ...prev, paymentStatus: e.target.value }))}
-                  className="mt-1 block w-full rounded-md border bg-gray-800 border-gray-700 px-3 py-2 text-sm text-white"
+                  className="cb-input mt-1 text-sm"
                 >
                   <option value="pending">Pending</option>
                   <option value="completed">Completed</option>
@@ -1085,25 +1073,25 @@ function ArtistForm({ artist, onSuccess, onCancel }) {
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-200">
+                <label className="block text-sm font-medium cb-muted">
                   Start Date
                 </label>
                 <input
                   type="date"
                   value={newPlan.startDate}
                   onChange={(e) => setNewPlan(prev => ({ ...prev, startDate: e.target.value }))}
-                  className="mt-1 block w-full rounded-md border border-gray-700 bg-transparent px-3 py-2 text-sm"
+                  className="cb-input mt-1 text-sm"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-200">
+                <label className="block text-sm font-medium cb-muted">
                   End Date (Optional)
                 </label>
                 <input
                   type="date"
                   value={newPlan.endDate}
                   onChange={(e) => setNewPlan(prev => ({ ...prev, endDate: e.target.value }))}
-                  className="mt-1 block w-full rounded-md border border-gray-700 bg-transparent px-3 py-2 text-sm"
+                  className="cb-input mt-1 text-sm"
                 />
               </div>
               <div className="flex items-center">
@@ -1137,18 +1125,18 @@ function ArtistForm({ artist, onSuccess, onCancel }) {
 
         <div className="space-y-2">
           {formData.plans.map((plan, index) => (
-            <div key={index} className="flex items-center justify-between p-3 bg-gray-800/70 border border-gray-700 rounded-lg">
+            <div key={index} className="flex items-center justify-between p-3 cb-well border border-[var(--cb-line)] rounded-2xl">
               <div>
                 <div className="font-medium capitalize text-sm">{plan.type} - ₹{plan.price || getPlanPrice(plan.type)}</div>
-                <div className="text-xs text-gray-400">
+                <div className="text-xs cb-faint">
                   <span>{new Date(plan.startDate).toLocaleDateString()}</span>
                   {plan.endDate && <span> - {new Date(plan.endDate).toLocaleDateString()}</span>}
                 </div>
                 <div className="flex space-x-2 mt-1">
-                  <span className="px-2 py-0.5 text-xs rounded-full bg-green-900/50 text-green-300">
+                  <span className="px-2 py-0.5 text-xs rounded-full bg-[var(--cb-up-soft)] text-[var(--cb-up)]">
                     {plan.status}
                   </span>
-                  <span className="px-2 py-0.5 text-xs rounded-full bg-gray-900 text-gray-300">
+                  <span className="px-2 py-0.5 text-xs rounded-full cb-well cb-muted">
                     Payment: {plan.paymentStatus}
                   </span>
                 </div>
@@ -1168,7 +1156,7 @@ function ArtistForm({ artist, onSuccess, onCancel }) {
                   variant="ghost"
                   size="sm"
                   onClick={() => handleRemovePlan(index)}
-                  className="text-red-400 hover:text-red-300"
+                  className="text-[var(--cb-down)]"
                 >
                   Remove
                 </Button>
@@ -1178,13 +1166,13 @@ function ArtistForm({ artist, onSuccess, onCancel }) {
         </div>
       </div>
 
-      <div className="flex justify-end gap-3 pt-3 border-t border-gray-800">
+      <div className="flex justify-end gap-3 pt-3 border-t border-[var(--cb-line)]">
         <Button type="button" variant="outline" onClick={onCancel} disabled={isLoading}>
           Cancel
         </Button>
-        <Button type="submit" disabled={isLoading} className="bg-purple-600 hover:bg-purple-700">
+        <button type="submit" disabled={isLoading} className="cb-btn cb-btn-ink cb-btn-sm disabled:opacity-50">
           {isLoading ? 'Saving...' : artist?._id ? 'Update Artist' : 'Create Artist'}
-        </Button>
+        </button>
       </div>
     </form>
   );

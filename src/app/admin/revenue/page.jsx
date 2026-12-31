@@ -1,13 +1,18 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
+import {
+  CorbelAnimatedRow,
+  CorbelPillTabs,
+  CorbelSwitch,
+} from '@/components/corbel/CorbelPrimitives';
+import { CROSSFADE, REDUCED_FADE } from '@/lib/motion';
 import PendingMetadataPanel from '@/components/admin/PendingMetadataPanel';
 import {
   Loader2,
@@ -33,6 +38,7 @@ function formatCurrency(num) {
 }
 
 export default function AdminRevenueReportsPage() {
+  const reduced = useReducedMotion();
   const [file, setFile] = useState(null);
   const [filename, setFilename] = useState('');
   const [replaceOverlappingDates, setReplaceOverlappingDates] = useState(false);
@@ -167,7 +173,7 @@ export default function AdminRevenueReportsPage() {
           </p>
         </div>
         <Link href="/analytics/revenue">
-          <Button variant="outline" size="sm" className="border-gray-700 text-gray-300 hover:border-purple-600">
+          <Button variant="outline" size="sm">
             <BarChart3 className="h-4 w-4 mr-2" />
             Revenue Dashboard
           </Button>
@@ -182,23 +188,39 @@ export default function AdminRevenueReportsPage() {
       )}
 
       {success && (
-        <Alert className="bg-green-900/30 border-green-700 text-green-200">
-          <CheckCircle2 className="h-4 w-4 text-green-400" />
+        <Alert className="bg-[var(--cb-up-soft)] border-[var(--cb-up)] text-[var(--cb-up)]">
+          <CheckCircle2 className="h-4 w-4" />
           <AlertDescription>{success}</AlertDescription>
         </Alert>
       )}
 
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-        <TabsList>
-          <TabsTrigger value="upload">Upload Report</TabsTrigger>
-          <TabsTrigger value="manage">Manage Reports ({reports.length})</TabsTrigger>
-        </TabsList>
+      <div className="space-y-4">
+        <CorbelPillTabs
+          variant="ink"
+          layoutId="admin-revenue-tabs"
+          label="Revenue report sections"
+          value={activeTab}
+          onSelect={setActiveTab}
+          items={[
+            { id: 'upload', label: 'Upload Report' },
+            { id: 'manage', label: 'Manage Reports', count: reports.length },
+          ]}
+        />
 
-        <TabsContent value="upload" className="space-y-6">
-          <Card className="dark:bg-gray-900 border-gray-800">
+        <AnimatePresence mode="wait" initial={false}>
+          {activeTab === 'upload' ? (
+            <motion.div
+              key="upload"
+              initial={reduced ? { opacity: 0 } : { opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
+              transition={reduced ? REDUCED_FADE : CROSSFADE}
+              className="space-y-6"
+            >
+          <Card className="cb-pane border-0">
             <CardHeader>
               <CardTitle>Upload Revenue Report (Monthly or Yearly Combined)</CardTitle>
-              <CardDescription>
+              <CardDescription className="cb-muted">
                 Re-uploading a yearly report (e.g. Jan–Dec) or overlapping monthly report automatically updates previous rows and adds only new entries without duplication.
               </CardDescription>
             </CardHeader>
@@ -209,22 +231,22 @@ export default function AdminRevenueReportsPage() {
                   <div className="flex items-center justify-center w-full">
                     <label
                       htmlFor="file"
-                      className="flex flex-col items-center justify-center w-full h-52 border-2 border-dashed border-gray-700 rounded-lg cursor-pointer bg-gray-800/30 hover:bg-gray-800/50 hover:border-purple-600 transition-colors"
+                      className="flex flex-col items-center justify-center w-full h-52 border-2 border-dashed border-[var(--cb-line-2)] rounded-2xl cursor-pointer cb-well hover:border-[var(--cb-primary)] transition-colors"
                     >
                       <div className="flex flex-col items-center justify-center pt-5 pb-6">
                         {filename ? (
                           <>
-                            <FileType className="w-10 h-10 mb-3 text-purple-400" />
-                            <p className="mb-1 text-sm text-gray-200 font-semibold">{filename}</p>
-                            <p className="text-xs text-gray-400">Click to change file</p>
+                            <FileType className="w-10 h-10 mb-3 text-[var(--cb-primary-ink)]" />
+                            <p className="mb-1 text-sm font-semibold">{filename}</p>
+                            <p className="text-xs cb-faint">Click to change file</p>
                           </>
                         ) : (
                           <>
-                            <UploadCloud className="w-10 h-10 mb-3 text-gray-400" />
-                            <p className="mb-1 text-sm text-gray-300">
-                              <span className="font-semibold text-purple-400">Click to upload</span> LANDR_RoyaltiesDetailedReport_*.csv
+                            <UploadCloud className="w-10 h-10 mb-3 cb-faint" />
+                            <p className="mb-1 text-sm cb-muted">
+                              <span className="font-semibold text-[var(--cb-primary-ink)]">Click to upload</span> LANDR_RoyaltiesDetailedReport_*.csv
                             </p>
-                            <p className="text-xs text-gray-500">Yearly or monthly CSV exports</p>
+                            <p className="text-xs cb-faint">Yearly or monthly CSV exports</p>
                           </>
                         )}
                       </div>
@@ -239,27 +261,37 @@ export default function AdminRevenueReportsPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 rounded-lg bg-gray-800/40 border border-gray-800">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 rounded-2xl cb-well border border-[var(--cb-line)]">
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <Label htmlFor="syncSpotify" className="text-sm font-medium">Auto-fetch Spotify Metadata (ISRC / UPC)</Label>
-                      <p className="text-xs text-gray-400">Creates missing artists &amp; releases automatically with 429 pacing.</p>
+                      <p className="text-xs cb-faint">Creates missing artists &amp; releases automatically with 429 pacing.</p>
                     </div>
-                    <Switch id="syncSpotify" checked={syncSpotify} onCheckedChange={setSyncSpotify} />
+                    <CorbelSwitch
+                      id="syncSpotify"
+                      label="Auto-fetch Spotify Metadata"
+                      checked={syncSpotify}
+                      onChange={setSyncSpotify}
+                    />
                   </div>
 
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <Label htmlFor="replaceOverlappingDates" className="text-sm font-medium">Replace Overlapping Payment Dates</Label>
-                      <p className="text-xs text-gray-400">Overwrite existing rows on matching payment dates (for corrected full exports).</p>
+                      <p className="text-xs cb-faint">Overwrite existing rows on matching payment dates (for corrected full exports).</p>
                     </div>
-                    <Switch id="replaceOverlappingDates" checked={replaceOverlappingDates} onCheckedChange={setReplaceOverlappingDates} />
+                    <CorbelSwitch
+                      id="replaceOverlappingDates"
+                      label="Replace Overlapping Payment Dates"
+                      checked={replaceOverlappingDates}
+                      onChange={setReplaceOverlappingDates}
+                    />
                   </div>
                 </div>
 
-                <Button
+                <button
                   type="submit"
-                  className="w-full bg-purple-600 hover:bg-purple-700"
+                  className="cb-btn cb-btn-ink w-full disabled:opacity-50"
                   disabled={isUploading || !file}
                 >
                   {isUploading ? (
@@ -270,38 +302,38 @@ export default function AdminRevenueReportsPage() {
                   ) : (
                     'Upload & Sync Revenue Report'
                   )}
-                </Button>
+                </button>
 
                 {uploadSummary && (
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
-                    <div className="p-3 rounded-lg bg-green-900/20 border border-green-800 text-center">
-                      <p className="text-xl font-bold text-green-400">{uploadSummary.inserted ?? 0}</p>
-                      <p className="text-xs text-green-500">Rows Inserted</p>
+                    <div className="cb-tile cb-mint p-3 text-center">
+                      <p className="text-xl font-bold">{uploadSummary.inserted ?? 0}</p>
+                      <p className="text-xs cb-muted">Rows Inserted</p>
                     </div>
-                    <div className="p-3 rounded-lg bg-blue-900/20 border border-blue-800 text-center">
-                      <p className="text-xl font-bold text-blue-400">{uploadSummary.updated ?? 0}</p>
-                      <p className="text-xs text-blue-500">Rows Updated</p>
+                    <div className="cb-tile cb-sky p-3 text-center">
+                      <p className="text-xl font-bold">{uploadSummary.updated ?? 0}</p>
+                      <p className="text-xs cb-muted">Rows Updated</p>
                     </div>
-                    <div className="p-3 rounded-lg bg-purple-900/20 border border-purple-800 text-center">
-                      <p className="text-xl font-bold text-purple-400">
+                    <div className="cb-tile cb-lemon p-3 text-center">
+                      <p className="text-xl font-bold">
                         {(uploadSummary.releases?.createdFromSpotify || 0) + (uploadSummary.releases?.createdFallback || 0)}
                       </p>
-                      <p className="text-xs text-purple-400">
+                      <p className="text-xs cb-muted">
                         Releases Created ({uploadSummary.releases?.createdFromSpotify || 0} Spotify)
                       </p>
                     </div>
-                    <div className="p-3 rounded-lg bg-pink-900/20 border border-pink-800 text-center">
-                      <p className="text-xl font-bold text-pink-400">
+                    <div className="cb-tile cb-coral p-3 text-center">
+                      <p className="text-xl font-bold">
                         {(uploadSummary.artists?.createdFromSpotify || 0) + (uploadSummary.artists?.createdFallback || 0)}
                       </p>
-                      <p className="text-xs text-pink-400">
+                      <p className="text-xs cb-muted">
                         Artists Created ({uploadSummary.linkedLegacyRows || 0} linked)
                       </p>
                     </div>
                   </div>
                 )}
 
-                <div className="text-xs text-gray-500">
+                <div className="text-xs cb-faint">
                   <p>Expected columns: Payment Date, Start of reporting period, End of reporting period, Store, Store service, Country of sale or stream, Album, UPC, Track, ISRC, Primary artist(s), Featured artist(s), Quantity of sales or streams, Gross earnings (USD), Net earnings (USD), Share %</p>
                 </div>
               </form>
@@ -309,20 +341,26 @@ export default function AdminRevenueReportsPage() {
           </Card>
 
           <PendingMetadataPanel refreshTrigger={syncRefreshKey} onSynced={() => fetchReports()} />
-        </TabsContent>
-
-        <TabsContent value="manage">
-          <Card className="dark:bg-gray-900 border-gray-800">
+            </motion.div>
+          ) : (
+            <motion.div
+              key="manage"
+              initial={reduced ? { opacity: 0 } : { opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
+              transition={reduced ? REDUCED_FADE : CROSSFADE}
+            >
+          <Card className="cb-pane border-0">
             <CardHeader>
               <CardTitle>Manage Revenue Reports</CardTitle>
-              <CardDescription>View, export, or delete uploaded revenue reports</CardDescription>
+              <CardDescription className="cb-muted">View, export, or delete uploaded revenue reports</CardDescription>
             </CardHeader>
             <CardContent>
               <div className="mb-4 relative">
-                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-gray-400" />
+                <Search className="absolute left-3 top-3 h-4 w-4 cb-faint" />
                 <Input
                   placeholder="Search reports..."
-                  className="pl-8"
+                  className="pl-9"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                 />
@@ -330,18 +368,18 @@ export default function AdminRevenueReportsPage() {
 
               {isLoading ? (
                 <div className="flex items-center justify-center h-32">
-                  <Loader2 className="w-6 h-6 text-purple-400 animate-spin" />
+                  <Loader2 className="w-6 h-6 text-[var(--cb-primary)] animate-spin" />
                   <span className="ml-2">Loading reports...</span>
                 </div>
               ) : filteredReports.length === 0 ? (
-                <div className="text-center py-8 text-gray-500">
+                <div className="text-center py-8 cb-faint">
                   {searchTerm ? 'No reports match your search' : 'No reports have been uploaded yet'}
                 </div>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
                     <thead>
-                      <tr className="border-b border-gray-800 text-gray-400">
+                      <tr className="border-b border-[var(--cb-line)] cb-faint">
                         <th className="px-4 py-2">Filename</th>
                         <th className="px-4 py-2">Upload Date</th>
                         <th className="px-4 py-2 text-right">Entries</th>
@@ -350,42 +388,44 @@ export default function AdminRevenueReportsPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {filteredReports.map((report) => (
-                        <tr key={report._id || report.filename} className="border-b border-gray-800/60 hover:bg-gray-800/30">
-                          <td className="px-4 py-3">
-                            <div className="flex items-center">
-                              <FileType className="h-4 w-4 mr-2 text-purple-400 flex-shrink-0" />
-                              <span className="truncate max-w-xs">{report.filename}</span>
-                            </div>
-                          </td>
-                          <td className="px-4 py-3 text-gray-400">
-                            {report.uploadDate ? new Date(report.uploadDate).toLocaleString() : '—'}
-                          </td>
-                          <td className="px-4 py-3 text-right">
-                            {(report.entriesCount || 0).toLocaleString()}
-                          </td>
-                          <td className="px-4 py-3 text-right text-purple-400 font-medium">
-                            {formatCurrency(report.totalNetEarnings)}
-                          </td>
-                          <td className="px-4 py-3 text-right">
-                            <div className="flex justify-end space-x-2">
-                              <Button variant="outline" size="sm" asChild>
-                                <a href={`/api/admin/revenue/reports/${encodeURIComponent(report._id)}`}>
-                                  <Download className="h-4 w-4 mr-1" />
-                                  Export
-                                </a>
-                              </Button>
-                              <Button
-                                variant="destructive"
-                                size="sm"
-                                onClick={() => handleDeleteReport(report._id)}
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
+                      <AnimatePresence initial={false}>
+                        {filteredReports.map((report) => (
+                          <CorbelAnimatedRow key={report._id || report.filename} className="cb-row border-b border-[var(--cb-line)]">
+                            <td className="px-4 py-3">
+                              <div className="flex items-center">
+                                <FileType className="h-4 w-4 mr-2 text-[var(--cb-primary-ink)] flex-shrink-0" />
+                                <span className="truncate max-w-xs">{report.filename}</span>
+                              </div>
+                            </td>
+                            <td className="px-4 py-3 cb-faint">
+                              {report.uploadDate ? new Date(report.uploadDate).toLocaleString() : '—'}
+                            </td>
+                            <td className="px-4 py-3 text-right">
+                              {(report.entriesCount || 0).toLocaleString()}
+                            </td>
+                            <td className="px-4 py-3 text-right text-[var(--cb-primary-ink)] font-semibold">
+                              {formatCurrency(report.totalNetEarnings)}
+                            </td>
+                            <td className="px-4 py-3 text-right">
+                              <div className="flex justify-end space-x-2">
+                                <Button variant="outline" size="sm" asChild>
+                                  <a href={`/api/admin/revenue/reports/${encodeURIComponent(report._id)}`}>
+                                    <Download className="h-4 w-4 mr-1" />
+                                    Export
+                                  </a>
+                                </Button>
+                                <Button
+                                  variant="destructive"
+                                  size="sm"
+                                  onClick={() => handleDeleteReport(report._id)}
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </div>
+                            </td>
+                          </CorbelAnimatedRow>
+                        ))}
+                      </AnimatePresence>
                     </tbody>
                   </table>
                 </div>
@@ -399,8 +439,10 @@ export default function AdminRevenueReportsPage() {
               </div>
             </CardContent>
           </Card>
-        </TabsContent>
-      </Tabs>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
     </div>
   );
 }

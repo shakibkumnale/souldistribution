@@ -6,22 +6,24 @@ if (!MONGODB_URI) {
   throw new Error('Please define the MONGODB_URI environment variable');
 }
 
-// Set mongoose debug mode for development environments
-mongoose.set('debug', process.env.NODE_ENV === 'development');
+const isDev = process.env.NODE_ENV === 'development';
+
+// Set mongoose debug mode only when explicitly debugging in dev
+mongoose.set('debug', process.env.MONGOOSE_DEBUG === 'true' && isDev);
 
 // Set up connection options
 const options = {
   bufferCommands: false,
-  autoIndex: true,
+  autoIndex: isDev,
   maxPoolSize: 10,
-  serverSelectionTimeoutMS: 90000, // 90 seconds
-  socketTimeoutMS: 60000, // 60 seconds
-  family: 4, // Use IPv4, skip trying IPv6
-  connectTimeoutMS: 60000, // 60 seconds
-  heartbeatFrequencyMS: 10000, // Check connection every 10 seconds
+  serverSelectionTimeoutMS: 30000,
+  socketTimeoutMS: 45000,
+  family: 4,
+  connectTimeoutMS: 30000,
+  heartbeatFrequencyMS: 10000,
   retryWrites: true,
   retryReads: true,
-  maxIdleTimeMS: 60000, // Close idle connections after 60 seconds
+  maxIdleTimeMS: 60000,
 };
 
 // Global connection cache
@@ -33,63 +35,45 @@ if (!cached) {
 
 // Connection function with retry logic
 export async function connectToDatabase() {
-  // If we have an existing connection, return it
-  if (cached.conn) {
-    console.log('Using existing mongoose connection');
+  if (cached.conn && mongoose.connection.readyState === 1) {
     return cached.conn;
   }
 
-  // If a connection attempt is in progress, wait for it
   if (cached.promise) {
-    console.log('Waiting for existing mongoose connection promise');
     try {
       cached.conn = await cached.promise;
       return cached.conn;
     } catch (error) {
-      console.error('Previous connection attempt failed, retrying:', error.message);
-      cached.promise = null; // Reset the promise so we can try again
+      if (isDev) console.error('Previous connection attempt failed, retrying:', error.message);
+      cached.promise = null;
     }
   }
 
-  // Set up connection with retry logic
-  console.log('Connecting to MongoDB...');
-  cached.promise = new Promise(async (resolve, reject) => {
+  cached.promise = (async () => {
     try {
-      // Clear any existing connections
-      if (mongoose.connection.readyState !== 0) {
+      if (mongoose.connection.readyState !== 0 && mongoose.connection.readyState !== 2) {
         await mongoose.connection.close();
       }
 
-      // Connect to MongoDB
       const conn = await mongoose.connect(MONGODB_URI, options);
-      console.log('MongoDB connected successfully');
 
-      // Handle connection errors
-      mongoose.connection.on('error', (err) => {
-        console.error('MongoDB connection error:', err);
-        if (!cached.conn) {
-          reject(err);
-        }
-      });
+      if (!global.__sdMongooseListenersAttached) {
+        global.__sdMongooseListenersAttached = true;
+        mongoose.connection.on('error', (err) => {
+          console.error('MongoDB connection error:', err?.message || err);
+        });
+        mongoose.connection.on('disconnected', () => {
+          cached.conn = null;
+          cached.promise = null;
+        });
+      }
 
-      // Handle disconnection
-      mongoose.connection.on('disconnected', () => {
-        console.warn('MongoDB disconnected, attempting to reconnect...');
-        cached.conn = null;
-        cached.promise = null;
-      });
-
-      // Handle successful reconnection
-      mongoose.connection.on('reconnected', () => {
-        console.log('MongoDB reconnected successfully');
-      });
-
-      resolve(conn);
+      return conn;
     } catch (error) {
       console.error('MongoDB connection failed:', error.message);
-      reject(error);
+      throw error;
     }
-  });
+  })();
 
   try {
     cached.conn = await cached.promise;

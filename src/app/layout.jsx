@@ -1,17 +1,19 @@
 // src/app/layout.jsx
-import { Inter } from 'next/font/google';
+import { Urbanist } from 'next/font/google';
 import './globals.css';
 import ClientLayout from '@/components/layout/ClientLayout';
 
-// Optimize font loading by preloading only Latin subset
-const inter = Inter({ 
+const urbanist = Urbanist({
   subsets: ['latin'],
-  display: 'swap', // Ensure text remains visible during font loading
-  fallback: ['system-ui', 'sans-serif'], // Fallback fonts
-  preload: true
+  weight: ['400', '500', '600', '700'],
+  display: 'swap',
+  variable: '--font-urbanist',
+  fallback: ['Avenir Next', 'Avenir', 'Segoe UI', 'system-ui', 'sans-serif'],
+  preload: true,
 });
 
-const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://souldistribution.com';
+const rawBaseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://souldistribution.in';
+const baseUrl = rawBaseUrl.replace(/souldistribution\.com/g, 'souldistribution.in').replace(/\/+$/, '');
 
 export const viewport = {
   width: 'device-width',
@@ -39,15 +41,25 @@ export const metadata = {
   publisher: 'Soul Distribution',
   category: 'Music Distribution',
   classification: 'Music & Entertainment',
+  icons: {
+    icon: [
+      { url: '/favicon.ico', sizes: 'any' },
+      { url: '/favicon/favicon-16x16.png', sizes: '16x16', type: 'image/png' },
+      { url: '/favicon/favicon-32x32.png', sizes: '32x32', type: 'image/png' },
+      { url: '/favicon/android-chrome-192x192.png', sizes: '192x192', type: 'image/png' },
+    ],
+    apple: [
+      { url: '/favicon/apple-touch-icon.png', sizes: '180x180', type: 'image/png' },
+    ],
+    shortcut: '/favicon.ico',
+  },
+  manifest: '/favicon/site.webmanifest',
   formatDetection: {
     email: false,
     address: false,
     telephone: false,
   },
   metadataBase: new URL(baseUrl),
-  alternates: {
-    canonical: '/',
-  },
   openGraph: {
     type: 'website',
     locale: 'en_IN',
@@ -86,11 +98,16 @@ export const metadata = {
   },
 };
 
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('sd-corbel-theme');if(t!=='dark'&&t!=='light'){t=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}var p=localStorage.getItem('sd-corbel-palette');var ok=p==='mono'||p==='pastel'||p==='ocean'||p==='sage';p=ok?p:'mono';var h=document.documentElement;h.dataset.theme=t;h.dataset.palette=p;if(t==='dark'){h.classList.add('dark');}else{h.classList.remove('dark');}}catch(e){}})();`;
+
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" suppressHydrationWarning className="dark">
-      <body className={inter.className} suppressHydrationWarning>
-        <ClientLayout interClassName={inter.className}>
+    <html lang="en" data-theme="light" data-palette="mono" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body className={`${urbanist.variable} ${urbanist.className}`} suppressHydrationWarning>
+        <ClientLayout interClassName={urbanist.className}>
           {children}
         </ClientLayout>
       </body>

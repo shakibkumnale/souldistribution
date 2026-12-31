@@ -120,11 +120,11 @@ export default function PublicReleasesTable({ releases }) {
         console.log(`Release key for index ${index}:`, releaseId, 'Found in map:', !!releaseKeys[releaseId]);
       }
       
-      const key = releaseKeys[releaseId] || `fallback-release-${index}-${Math.random()}`;
+      const key = releaseKeys[releaseId] || `fallback-release-${releaseId}-${index}`;
       return key;
     } catch (e) {
       console.error('Error in getReleaseKey:', e);
-      return `error-release-${index}-${Math.random()}`;
+      return `error-release-${index}`;
     }
   };
   
@@ -141,23 +141,16 @@ export default function PublicReleasesTable({ releases }) {
       
       const combinedKey = `${releaseId}-${artistId}`;
       
-      // Debug artist key if it's the first artist in the first release
-      if (releaseIndex === 0 && artistIndex === 0) {
-        console.log(`Artist key for [${releaseIndex}][${artistIndex}]:`, combinedKey);
-        console.log('Artist object:', artist);
-        console.log('Found in map:', !!artistKeys[combinedKey]);
-      }
-      
-      const key = artistKeys[combinedKey] || `fallback-artist-${releaseIndex}-${artistIndex}-${Math.random()}`;
+      const key = artistKeys[combinedKey] || `fallback-artist-${combinedKey}-${releaseIndex}-${artistIndex}`;
       return key;
     } catch (e) {
       console.error('Error in getArtistKey:', e);
-      return `error-artist-${releaseIndex}-${artistIndex}-${Math.random()}`;
+      return `error-artist-${releaseIndex}-${artistIndex}`;
     }
   };
 
   return (
-    <div className="rounded-md border">
+    <div className="rounded-[18px] bg-[var(--cb-glass-2)] shadow-[inset_0_0_0_1px_var(--cb-line)] overflow-x-auto">
       <Table>
         <TableHeader>
           <TableRow>
@@ -184,21 +177,21 @@ export default function PublicReleasesTable({ releases }) {
                 )}
               </TableCell>
               <TableCell className="font-medium">
-                <Link href={`/releases/${release.slug}`} className="hover:text-purple-400 transition-colors">
+                <Link href={`/releases/${release.slug}`} prefetch={false} className="hover:underline transition-colors">
                   {release.title}
                 </Link>
               </TableCell>
               <TableCell>
                 {Array.isArray(release.artists) ? (
                   release.artists.map((artist, artistIndex) => {
-                    // Generate a completely random key for each artist element
-                    const key = `artist-${releaseIndex}-${artistIndex}-${Math.random()}`;
+                    const key = getArtistKey(release, artist, releaseIndex, artistIndex);
                     
                     return (
                       <div key={key} className="mb-1">
                         <Link 
                           href={`/artists/${typeof artist === 'object' ? artist.slug : '#'}`} 
-                          className="text-gray-400 hover:text-purple-400 transition-colors"
+                          prefetch={false}
+                          className="cb-muted hover:text-[var(--cb-text)] transition-colors"
                         >
                           {typeof artist === 'object' ? artist.name : 
                            (release.artistName || 'Unknown Artist')}
@@ -207,18 +200,14 @@ export default function PublicReleasesTable({ releases }) {
                     );
                   })
                 ) : (
-                  <span className="text-gray-400">{release.artistName || 'Unknown Artist'}</span>
+                  <span className="cb-muted">{release.artistName || 'Unknown Artist'}</span>
                 )}
               </TableCell>
               <TableCell>{formatDate(release.releaseDate)}</TableCell>
               <TableCell>
-                <Badge variant={
-                  release.type === 'Album' ? 'default' : 
-                  release.type === 'EP' ? 'secondary' : 
-                  'outline'
-                }>
+                <span className="inline-flex rounded-full bg-[var(--cb-well)] px-2.5 py-0.5 text-xs font-semibold">
                   {release.type}
-                </Badge>
+                </span>
               </TableCell>
               <TableCell>
                 <div className="flex gap-2">
@@ -227,9 +216,10 @@ export default function PublicReleasesTable({ releases }) {
                       href={release.spotifyUrl} 
                       target="_blank" 
                       rel="noopener noreferrer"
-                      className="text-green-500 hover:text-green-400"
+                      aria-label={`Listen to ${release.title} on Spotify`}
+                      className="text-[var(--cb-up)] hover:opacity-80 inline-flex items-center justify-center min-w-[40px] min-h-[40px]"
                     >
-                      <Music className="h-5 w-5" />
+                      <Music className="h-5 w-5" aria-hidden="true" />
                     </a>
                   )}
                   {release.youtubeUrl && (
@@ -237,9 +227,10 @@ export default function PublicReleasesTable({ releases }) {
                       href={release.youtubeUrl} 
                       target="_blank" 
                       rel="noopener noreferrer"
-                      className="text-red-500 hover:text-red-400"
+                      aria-label={`Watch ${release.title} on YouTube`}
+                      className="text-[var(--cb-down)] hover:opacity-80 inline-flex items-center justify-center min-w-[40px] min-h-[40px]"
                     >
-                      <Play className="h-5 w-5" />
+                      <Play className="h-5 w-5" aria-hidden="true" />
                     </a>
                   )}
                 </div>

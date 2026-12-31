@@ -751,7 +751,7 @@ export default function ReleaseForm({ initialData, artists, onSubmit, spotifyDat
                 return (
                   <div 
                     key={`${artistId}-${index}`}
-                    className="flex items-center gap-1 bg-gray-100 dark:bg-gray-800 rounded px-2 py-1"
+                    className="flex items-center gap-1.5 cb-well border border-[var(--cb-line)] rounded-full px-3 py-1"
                   >
                     <span className="text-sm">{artistName}</span>
                     <button 

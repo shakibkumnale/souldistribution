@@ -4,13 +4,14 @@
 import { getSpotifyAccessToken, refreshSpotifyToken } from './spotify-auth';
 import { generateSlug } from './utils';
 import { getWithCache, generateCacheKey, clearCache } from '@/lib/cache';
+import { requestJson } from '@/lib/http-client';
 
 const API_BASE_URL = '/api';
 
 /**
- * Fetch data from the API with caching
+ * Fetch data from the API with caching, timeout, safe retry (GET only), and validation.
  * @param {string} endpoint - API endpoint
- * @param {Object} options - Fetch options
+ * @param {Object} options - Fetch/request options
  * @param {Object} cacheOptions - Cache options
  * @returns {Promise<any>} - API response data
  */
@@ -21,43 +22,30 @@ export async function fetchAPI(
 ) {
   const { useCache = true, ttl = null } = cacheOptions;
   const url = `${API_BASE_URL}${endpoint}`;
+  const method = String(options.method || 'GET').toUpperCase();
   
-  // Use default GET method if not specified
   const fetchOptions = {
-    method: 'GET',
+    method,
     headers: {
       'Content-Type': 'application/json',
+      ...(options.headers || {}),
     },
     ...options,
   };
   
   // Only cache GET requests
-  if (useCache && fetchOptions.method === 'GET') {
+  if (useCache && method === 'GET') {
     const cacheKey = generateCacheKey(url, options.params);
     
     return getWithCache(
       cacheKey,
-      async () => {
-        const response = await fetch(url, fetchOptions);
-        
-        if (!response.ok) {
-          throw new Error(`API error: ${response.status}`);
-        }
-        
-        return response.json();
-      },
+      async () => requestJson(url, fetchOptions),
       ttl
     );
   }
   
-  // For non-cached requests or non-GET methods
-  const response = await fetch(url, fetchOptions);
-  
-  if (!response.ok) {
-    throw new Error(`API error: ${response.status}`);
-  }
-  
-  return response.json();
+  // Non-cached or mutation requests (non-idempotent mutations are never auto-retried)
+  return requestJson(url, fetchOptions);
 }
 
 /**
@@ -167,7 +155,9 @@ export async function fetchFromSpotify(endpoint, token = null, retried = false) 
       if (!response.ok) {
         // Retry once after refreshing the token if 401; stop if retry also fails
         if (response.status === 401 && !retried) {
-          console.log('Spotify token expired, refreshing...');
+          if (process.env.NODE_ENV === 'development') {
+            console.log('Spotify token expired, refreshing...');
+          }
           const newToken = await refreshSpotifyToken();
           return fetchFromSpotify(endpoint, newToken, true);
         }

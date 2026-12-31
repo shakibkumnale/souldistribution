@@ -1,11 +1,14 @@
 import { NextResponse } from 'next/server';
+import { requireAdminApi } from '@/lib/admin-auth';
 import { connectToDatabase } from '@/lib/db';
 import Release from '@/models/Release';
 import mongoose from 'mongoose';
+import { PUBLIC_ARTIST_REF_SELECT } from '@/lib/cache-tags';
+import { revalidateCatalogEvent } from '@/lib/revalidate';
 
 /**
  * GET /api/releases/[id]
- * Fetch a specific release by ID
+ * Fetch a specific release by ID (public artist ref fields only)
  */
 export async function GET(request, { params }) {
   try {
@@ -19,7 +22,9 @@ export async function GET(request, { params }) {
       );
     }
     
-    const release = await Release.findById(id).populate('artists').lean();
+    const release = await Release.findById(id)
+      .populate('artists', PUBLIC_ARTIST_REF_SELECT)
+      .lean();
     
     if (!release) {
       return NextResponse.json(
@@ -28,7 +33,9 @@ export async function GET(request, { params }) {
       );
     }
     
-    return NextResponse.json(release);
+    const res = NextResponse.json(release);
+    res.headers.set('Cache-Control', 'public, s-maxage=600, stale-while-revalidate=1200');
+    return res;
   } catch (error) {
     console.error('Error fetching release:', error);
     return NextResponse.json(
@@ -43,6 +50,8 @@ export async function GET(request, { params }) {
  * Update a specific release
  */
 export async function PUT(request, { params }) {
+  const auth = await requireAdminApi(request);
+  if (!auth.ok) return auth.response;
   try {
     await connectToDatabase();
     const { id } = await params;
@@ -54,6 +63,8 @@ export async function PUT(request, { params }) {
         { status: 400 }
       );
     }
+
+    const previous = await Release.findById(id).select('slug artists').lean();
     
     // Make sure artists is an array
     if (data.artists && !Array.isArray(data.artists)) {
@@ -64,7 +75,7 @@ export async function PUT(request, { params }) {
       id,
       { $set: data },
       { new: true, runValidators: true }
-    ).populate('artists');
+    ).populate('artists', PUBLIC_ARTIST_REF_SELECT);
     
     if (!release) {
       return NextResponse.json(
@@ -72,6 +83,18 @@ export async function PUT(request, { params }) {
         { status: 404 }
       );
     }
+
+    const artistIds = [
+      ...(previous?.artists || []).map((a) => a.toString()),
+      ...(release.artists || []).map((a) => (a._id || a).toString()),
+    ];
+    revalidateCatalogEvent('release.changed', {
+      id: release._id.toString(),
+      slug: release.slug,
+      previousSlug: previous?.slug,
+      artistIds: [...new Set(artistIds)],
+      artistSlugs: (release.artists || []).map((a) => a.slug).filter(Boolean),
+    });
     
     return NextResponse.json(release);
   } catch (error) {
@@ -97,6 +120,8 @@ export async function PUT(request, { params }) {
  * Delete a specific release
  */
 export async function DELETE(request, { params }) {
+  const auth = await requireAdminApi(request);
+  if (!auth.ok) return auth.response;
   try {
     await connectToDatabase();
     const { id } = await params;
@@ -116,6 +141,12 @@ export async function DELETE(request, { params }) {
         { status: 404 }
       );
     }
+
+    revalidateCatalogEvent('release.changed', {
+      id: release._id.toString(),
+      slug: release.slug,
+      artistIds: (release.artists || []).map((a) => a.toString()),
+    });
     
     return NextResponse.json({ message: 'Release deleted successfully' });
   } catch (error) {

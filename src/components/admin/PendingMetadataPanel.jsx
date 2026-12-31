@@ -151,15 +151,15 @@ export default function PendingMetadataPanel({ refreshTrigger = 0, onSynced = nu
   };
 
   return (
-    <Card className="dark:bg-gray-900 border-gray-800">
+    <Card className="cb-pane border-0">
       <CardHeader>
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <CardTitle className="flex items-center gap-2 text-lg">
-              <Sparkles className="h-5 w-5 text-purple-400" />
+              <Sparkles className="h-5 w-5 text-[var(--cb-primary-ink)]" />
               Spotify Metadata Sync Queue
             </CardTitle>
-            <CardDescription>
+            <CardDescription className="cb-muted">
               Tracks and artists missing Spotify metadata (or paused to avoid HTTP 429 rate limits) can be enriched in safe batches or linked manually.
             </CardDescription>
           </div>
@@ -191,38 +191,38 @@ export default function PendingMetadataPanel({ refreshTrigger = 0, onSynced = nu
                 Stop Auto-Sync
               </Button>
             ) : (
-              <Button
-                size="sm"
-                className="bg-purple-600 hover:bg-purple-700"
+              <button
+                type="button"
+                className="cb-btn cb-btn-ink cb-btn-sm disabled:opacity-50"
                 onClick={handleAutoSyncAll}
                 disabled={syncing || data.pendingCount === 0}
               >
                 Auto-Sync All (429-Safe)
-              </Button>
+              </button>
             )}
           </div>
         </div>
       </CardHeader>
 
       <CardContent className="space-y-4">
-        <div className="grid grid-cols-3 gap-3">
-          <div className="p-3 rounded-lg bg-gray-800/50 border border-gray-700">
-            <p className="text-xs text-gray-400">Pending Items</p>
-            <p className="text-2xl font-bold text-purple-400">{data.pendingCount}</p>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="cb-tile cb-sky p-4">
+            <p className="cb-muted text-xs font-semibold">Pending Items</p>
+            <p className="mt-1 text-2xl font-bold">{data.pendingCount}</p>
           </div>
-          <div className="p-3 rounded-lg bg-gray-800/50 border border-gray-700">
-            <p className="text-xs text-gray-400">Fallback Releases</p>
-            <p className="text-2xl font-bold text-blue-400">{data.fallbackReleasesCount}</p>
+          <div className="cb-tile cb-mint p-4">
+            <p className="cb-muted text-xs font-semibold">Fallback Releases</p>
+            <p className="mt-1 text-2xl font-bold">{data.fallbackReleasesCount}</p>
           </div>
-          <div className="p-3 rounded-lg bg-gray-800/50 border border-gray-700">
-            <p className="text-xs text-gray-400">Fallback Artists</p>
-            <p className="text-2xl font-bold text-pink-400">{data.fallbackArtistsCount}</p>
+          <div className="cb-tile cb-lemon p-4">
+            <p className="cb-muted text-xs font-semibold">Fallback Artists</p>
+            <p className="mt-1 text-2xl font-bold">{data.fallbackArtistsCount}</p>
           </div>
         </div>
 
         {statusMsg && (
-          <Alert className="bg-purple-900/30 border-purple-700 text-purple-200">
-            <CheckCircle2 className="h-4 w-4 text-purple-400" />
+          <Alert className="bg-[var(--cb-primary-soft)] border-[var(--cb-line-2)] text-[var(--cb-primary-ink)]">
+            <CheckCircle2 className="h-4 w-4" />
             <AlertDescription>{statusMsg}</AlertDescription>
           </Alert>
         )}
@@ -239,21 +239,21 @@ export default function PendingMetadataPanel({ refreshTrigger = 0, onSynced = nu
             {data.items.map(item => (
               <div
                 key={item._id}
-                className="flex flex-col md:flex-row md:items-center justify-between gap-2 p-3 rounded-lg bg-gray-800/40 border border-gray-800 text-sm"
+                className="flex flex-col md:flex-row md:items-center justify-between gap-2 p-3 rounded-2xl cb-well border border-[var(--cb-line)] text-sm"
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-medium text-gray-100 truncate">
+                    <span className="font-semibold truncate">
                       {item.title || item.isrc || item.landrTrackId || 'Untitled'}
                     </span>
-                    <Badge variant="outline" className="text-[11px] border-gray-700 text-gray-300">
+                    <Badge variant="outline" className="text-[11px] border-[var(--cb-line-2)]">
                       {item.reason}
                     </Badge>
                     {item.retryCount > 0 && (
-                      <span className="text-xs text-gray-500">retries: {item.retryCount}</span>
+                      <span className="cb-faint text-xs">retries: {item.retryCount}</span>
                     )}
                   </div>
-                  <div className="text-xs text-gray-400 mt-0.5 flex flex-wrap gap-3">
+                  <div className="cb-faint text-xs mt-0.5 flex flex-wrap gap-3">
                     {item.primaryArtist && <span>Artist: {item.primaryArtist}</span>}
                     {item.isrc && <span className="font-mono">ISRC: {item.isrc}</span>}
                     {item.upc && <span className="font-mono">UPC: {item.upc}</span>}
@@ -266,7 +266,7 @@ export default function PendingMetadataPanel({ refreshTrigger = 0, onSynced = nu
                     value={manualInputs[item._id] || ''}
                     onChange={(e) => setManualInputs(prev => ({ ...prev, [item._id]: e.target.value }))}
                     placeholder="Spotify Track URL or ID"
-                    className="h-8 w-52 text-xs bg-gray-900 border-gray-700"
+                    className="h-8 w-52 text-xs"
                   />
                   <Button
                     size="sm"
@@ -280,7 +280,7 @@ export default function PendingMetadataPanel({ refreshTrigger = 0, onSynced = nu
                   <Button
                     size="sm"
                     variant="ghost"
-                    className="h-8 px-2 text-gray-500 hover:text-red-400"
+                    className="h-8 px-2 cb-faint hover:text-[var(--cb-down)]"
                     onClick={() => handleDismiss(item._id)}
                     title="Dismiss from pending queue"
                   >
@@ -291,7 +291,7 @@ export default function PendingMetadataPanel({ refreshTrigger = 0, onSynced = nu
             ))}
           </div>
         ) : !loading && (
-          <p className="text-sm text-gray-500 text-center py-3">
+          <p className="cb-faint text-sm text-center py-3">
             All uploaded tracks and artists are synced. No pending items in queue.
           </p>
         )}

@@ -1,184 +1,42 @@
 import { NextResponse } from 'next/server';
-import { connectToDatabase } from '@/lib/db';
-import StreamData from '@/models/StreamData';
-import Release from '@/models/Release';
-import Artist from '@/models/Artist';
-import mongoose from 'mongoose';
+import {
+  getCachedPublicStreamAnalytics,
+  queryStreamAnalytics,
+} from '@/lib/public-queries';
 
 /**
  * GET /api/analytics
- * Get analytics data with various filters
+ * Public aggregate streaming telemetry (no private revenue/financial data).
+ * Uses tag-cached snapshot when unfiltered (`monthly-analytics`, `catalog`).
  */
 export async function GET(request) {
   try {
-    await connectToDatabase();
-    
     const { searchParams } = new URL(request.url);
-    const release = searchParams.get('release');
-    const artist = searchParams.get('artist');
-    const from = searchParams.get('from');
-    const to = searchParams.get('to');
-    const limit = parseInt(searchParams.get('limit') || '1000', 10);
-    
-    // Build query
-    const query = {};
-    
-    // Filter by release
-    if (release && mongoose.Types.ObjectId.isValid(release)) {
-      query.releaseId = new mongoose.Types.ObjectId(release);
-    }
-    
-    // Filter by artist - need to find all releases by this artist first
-    if (artist && mongoose.Types.ObjectId.isValid(artist)) {
-      const artistReleases = await Release.find({
-        artists: new mongoose.Types.ObjectId(artist)
-      }).select('_id').lean();
-      
-      const releaseIds = artistReleases.map(r => r._id);
-      
-      if (releaseIds.length > 0) {
-        query.releaseId = { $in: releaseIds };
-      } else {
-        // If artist has no releases, return empty result
-        return NextResponse.json({
-          analytics: [],
-          recentReports: [],
-          artists: [],
-          currentArtist: null
-        });
-      }
-    }
-    
-    // Date filtering
-    if (from || to) {
-      query.date = {};
-      if (from) query.date.$gte = new Date(from);
-      if (to) query.date.$lte = new Date(to);
-    }
-    
-    // Get total streams per release - use the latest report data for each release
-    // LANDR reports provide lifetime totals, so we want the latest data point
-    const streamSummary = await StreamData.aggregate([
-      { $match: query },
-      { $sort: { date: -1 } },
-      {
-        $group: {
-          _id: '$releaseId',
-          landrTrackId: { $first: '$landrTrackId' },
-          latestData: { $first: '$$ROOT' },
-          totalStreams: { $max: '$streams.count' }, // Use max to get the latest lifetime total
-          totalDownloads: { $max: '$downloads.count' }, // Use max for downloads too
-          latestDate: { $max: '$date' },
-        }
-      },
-      { $sort: { totalStreams: -1 } },
-      { $limit: limit }
-    ]);
-    
-    // Get release details with populated artists
-    const releaseIds = streamSummary.map(item => item._id);
-    const releases = await Release.find({
-      _id: { $in: releaseIds }
-    }).select('title slug coverImage artists').populate('artists', 'name slug image').lean();
-    
-    // Create a lookup map for releases
-    const releaseMap = {};
-    releases.forEach(release => {
-      releaseMap[release._id.toString()] = release;
-    });
-    
-    // Merge data
-    const analyticsData = streamSummary.map(item => {
-      const releaseId = item._id.toString();
-      const release = releaseMap[releaseId] || {};
-      
-      return {
-        releaseId,
-        title: release.title || 'Unknown Release',
-        slug: release.slug || '',
-        coverImage: release.coverImage || '',
-        artists: release.artists || [],
-        landrTrackId: item.landrTrackId,
-        totalStreams: item.totalStreams,
-        totalDownloads: item.totalDownloads,
-        latestDate: item.latestDate,
-        latestData: {
-          streams: item.latestData.streams,
-          downloads: item.latestData.downloads,
-        }
-      };
-    });
-    
-    // Get last 5 report dates
-    const recentReports = await StreamData.aggregate([
-      { $sort: { date: -1 } },
-      { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$date' } } } },
-      { $limit: 5 },
-      { $sort: { _id: -1 } }
-    ]);
-    
-    // Get all artists who have releases with streaming data, summing latest/max per release (not across snapshots)
-    const artistsWithData = await Artist.aggregate([
-      {
-        $lookup: {
-          from: 'releases',
-          localField: '_id',
-          foreignField: 'artists',
-          as: 'releases'
-        }
-      },
-      {
-        $match: {
-          'releases': { $ne: [] }
-        }
-      },
-      {
-        $lookup: {
-          from: 'streamdatas',
-          let: { releaseIds: '$releases._id' },
-          pipeline: [
-            { $match: { $expr: { $in: ['$releaseId', '$$releaseIds'] } } },
-            { $group: { _id: '$releaseId', maxStreams: { $max: '$streams.count' } } }
-          ],
-          as: 'releaseStreams'
-        }
-      },
-      {
-        $match: {
-          'releaseStreams': { $ne: [] }
-        }
-      },
-      {
-        $project: {
-          _id: 1,
-          name: 1,
-          slug: 1,
-          image: 1,
-          releaseCount: { $size: '$releases' },
-          totalReleases: { $size: '$releases' },
-          totalStreams: { $sum: '$releaseStreams.maxStreams' }
-        }
-      },
-      { $sort: { name: 1 } }
-    ]);
-    
-    // Get current artist details if filtered by artist
-    let currentArtist = null;
-    if (artist && mongoose.Types.ObjectId.isValid(artist)) {
-      currentArtist = await Artist.findById(artist).select('name slug image').lean();
-    }
-    
-    return NextResponse.json({
-      analytics: analyticsData,
-      recentReports: recentReports.map(r => r._id),
-      artists: artistsWithData,
-      currentArtist
-    });
+    const release = searchParams.get('release') || '';
+    const artist = searchParams.get('artist') || '';
+    const from = searchParams.get('from') || '';
+    const to = searchParams.get('to') || '';
+    const limit = Math.min(2000, Math.max(1, parseInt(searchParams.get('limit') || '1000', 10) || 1000));
+    const fresh = searchParams.get('fresh') === 'true';
+
+    const canUseCache = !fresh && !release && !artist && !from && !to && limit === 1000;
+    const payload = canUseCache
+      ? await getCachedPublicStreamAnalytics()
+      : await queryStreamAnalytics({ release, artist, from, to, limit });
+
+    const res = NextResponse.json(payload);
+    res.headers.set(
+      'Cache-Control',
+      canUseCache
+        ? 'public, s-maxage=1800, stale-while-revalidate=3600'
+        : 'public, s-maxage=300, stale-while-revalidate=900'
+    );
+    return res;
   } catch (error) {
     console.error('Error fetching analytics:', error);
     return NextResponse.json(
-      { error: 'Failed to fetch analytics data', message: error.message },
+      { error: 'Failed to fetch analytics data' },
       { status: 500 }
     );
   }
-} 
+}

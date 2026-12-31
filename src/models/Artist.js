@@ -174,6 +174,11 @@ ArtistSchema.pre('save', function(next) {
   next();
 });
 
+// Compound & sort indexes for public catalog and spotlight queries
+ArtistSchema.index({ 'spotifyData.followers': -1 });
+ArtistSchema.index({ featured: 1, name: 1 });
+ArtistSchema.index({ createdAt: -1 });
+
 // Helper method to get active plans
 ArtistSchema.methods.getActivePlans = function() {
   return this.plans.filter(plan => plan.status === 'active');

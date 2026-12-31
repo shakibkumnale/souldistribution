@@ -1,125 +1,341 @@
 'use client';
-import { useState, useEffect } from 'react';
-import { AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from 'recharts';
-import { DollarSign, Music, Layers, Users } from 'lucide-react';
-import { formatCurrency, formatNumber, CHART_COLORS, getPlatformColor, StatCard, CustomTooltip, Skeleton } from './shared';
 
-function MonthLabel({ year, month }) {
-    const d = new Date(year, month - 1);
-    return d.toLocaleDateString('en-US', { month: 'short', year: '2-digit' });
-}
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import {
+  CorbelHandoff,
+  CorbelSegmented,
+  CorbelSwitch,
+  formatCompactNumber,
+  formatMoney,
+} from '@/components/corbel/CorbelPrimitives';
+import {
+  CorbelComparisonAreaChart,
+  CorbelFunnelCard,
+  CorbelSparkKpiStrip,
+  CorbelSplitCard,
+  CorbelTopItemsCard,
+} from '@/components/corbel/CorbelAnalyticsComponents';
+import { CorbelHeatmap, CorbelDonut } from '@/components/corbel/CorbelCharts';
+import { InlineError } from '@/components/ui/ErrorDisplay';
+import { requestJson } from '@/lib/http-client';
+import { isAbortError } from '@/lib/error-reporter';
+import { formatCurrency, formatNumber, Skeleton, getPlatformColor } from './shared';
 
-export default function OverviewTab({ onSelectStore, onSelectCountry }) {
-    const [data, setData] = useState(null);
-    const [loading, setLoading] = useState(true);
+const RANGE_OPTIONS = [
+  { id: '3M', label: '3M' },
+  { id: '6M', label: '6M' },
+  { id: '12M', label: '12M' },
+  { id: 'ALL', label: 'All' },
+];
 
-    useEffect(() => {
-        fetch('/api/analytics/revenue?view=overview')
-            .then(r => r.json())
-            .then(d => { setData(d); setLoading(false); })
-            .catch(() => setLoading(false));
-    }, []);
+export default function OverviewTab({ onSelectStore, onSelectCountry, onSelectTrack }) {
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [range, setRange] = useState('12M');
+  const [metric, setMetric] = useState('earnings');
+  const [comparePrev, setComparePrev] = useState(true);
+  const abortRef = useRef(null);
 
-    if (loading) return (
-        <div className="space-y-6">
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-24" />)}
-            </div>
-            <Skeleton className="h-60" />
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <Skeleton className="h-64" /><Skeleton className="h-64" />
-            </div>
+  const load = useCallback(async (selectedRange) => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setLoading(true);
+    setErrorMsg('');
+    try {
+      const d = await requestJson(
+        `/api/analytics/revenue?view=overview&range=${encodeURIComponent(selectedRange)}`,
+        { signal: controller.signal }
+      );
+      if (!controller.signal.aborted) setData(d);
+    } catch (err) {
+      if (isAbortError(err)) return;
+      setErrorMsg(err?.userMessage || 'Unable to load revenue overview.');
+    } finally {
+      if (!controller.signal.aborted) setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    load(range);
+    return () => abortRef.current?.abort();
+  }, [range, load]);
+
+  const {
+    summary = {},
+    periodSummary = {},
+    comparisonSeries = [],
+    topStores = [],
+    topCountries = [],
+    topTracks = [],
+    totalStoreCount,
+    totalCountryCount,
+    storeCountryMatrix,
+    funnel = [],
+  } = data || {};
+
+  const netEarnings = Number(summary.totalNetEarnings) || 0;
+  const totalStreams = Number(summary.totalQuantity) || 0;
+  const avgPerStream = totalStreams > 0 ? netEarnings / totalStreams : 0;
+  const storeCount = totalStoreCount || topStores.length;
+  const countryCount = totalCountryCount || topCountries.length;
+
+  const curPeriodEarn = Number(periodSummary.currentNetEarnings) || netEarnings;
+  const prevPeriodEarn = Number(periodSummary.previousNetEarnings) || 0;
+  const curPeriodQty = Number(periodSummary.currentQuantity) || totalStreams;
+  const prevPeriodQty = Number(periodSummary.previousQuantity) || 0;
+  const hasPrev = Boolean(periodSummary.hasPrevious) && comparePrev;
+
+  const earnDeltaPct =
+    hasPrev && prevPeriodEarn > 0 ? ((curPeriodEarn - prevPeriodEarn) / prevPeriodEarn) * 100 : null;
+  const qtyDeltaPct =
+    hasPrev && prevPeriodQty > 0 ? ((curPeriodQty - prevPeriodQty) / prevPeriodQty) * 100 : null;
+
+  const chartSeries = useMemo(
+    () =>
+      (Array.isArray(comparisonSeries) ? comparisonSeries : []).map((p) => ({
+        label: p.label,
+        current: metric === 'streams' ? p.currentStreams || 0 : p.current || 0,
+        previous: metric === 'streams' ? p.previousStreams || 0 : p.previous || 0,
+      })),
+    [comparisonSeries, metric]
+  );
+
+  const earnSpark = useMemo(() => comparisonSeries.map((p) => p.current || 0), [comparisonSeries]);
+  const streamSpark = useMemo(
+    () => comparisonSeries.map((p) => p.currentStreams || 0),
+    [comparisonSeries]
+  );
+
+  const topStore = topStores[0] || null;
+  const topStoreRev = Number(topStore?.netEarnings) || 0;
+  const otherStoresRev = Math.max(0, netEarnings - topStoreRev);
+
+  const donutParts = useMemo(
+    () =>
+      topStores.slice(0, 5).map((s) => ({
+        id: s._id,
+        label: s._id || 'Other',
+        value: s.netEarnings || 0,
+        color: getPlatformColor(s._id),
+      })),
+    [topStores]
+  );
+
+  const kpiItems = [
+    {
+      label: 'Net Revenue',
+      value: range === 'ALL' ? netEarnings : curPeriodEarn,
+      format: formatCurrency,
+      delta: earnDeltaPct,
+      subLabel: hasPrev ? 'vs prior period' : 'lifetime net',
+      sparkline: earnSpark,
+      highlight: true,
+    },
+    {
+      label: 'Total Streams',
+      value: range === 'ALL' ? totalStreams : curPeriodQty,
+      format: formatNumber,
+      delta: qtyDeltaPct,
+      subLabel: hasPrev ? 'vs prior period' : 'all DSP units',
+      sparkline: streamSpark,
+    },
+    {
+      label: 'Avg / Stream',
+      value: avgPerStream,
+      format: (v) => `$${Number(v || 0).toFixed(4)}`,
+      subLabel: 'blended payout rate',
+      progress: Math.min(100, Math.round((avgPerStream / 0.005) * 100)),
+    },
+    {
+      label: 'Active Stores',
+      value: storeCount,
+      format: (n) => String(Math.round(n)),
+      subLabel: topStore?._id ? `Top: ${topStore._id}` : 'DSP coverage',
+      progress: Math.min(100, Math.round((storeCount / 25) * 100)),
+    },
+    {
+      label: 'Markets Reached',
+      value: countryCount,
+      format: (n) => String(Math.round(n)),
+      subLabel: 'earning territories',
+      progress: Math.min(100, Math.round((countryCount / 195) * 100)),
+    },
+  ];
+
+  const topTrackItems = topTracks.slice(0, 6).map((t) => ({
+    id: t._id || t.isrc || t.track,
+    title: t.track || t.isrc || 'Unknown Track',
+    subtitle: t.artistNames || t.isrc || `${(t.stores || []).length} stores`,
+    image: t.coverImage || '',
+    value: t.netEarnings || 0,
+    secondary: t.quantity || 0,
+    raw: t,
+  }));
+
+  return (
+    <CorbelHandoff
+      loading={loading}
+      skeleton={
+        <div className="space-y-5">
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
+            {[...Array(5)].map((_, i) => (
+              <Skeleton key={i} className="h-[152px]" />
+            ))}
+          </div>
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            <Skeleton className="h-[360px] lg:col-span-8" />
+            <Skeleton className="h-[360px] lg:col-span-4" />
+          </div>
         </div>
-    );
+      }
+      className="space-y-5"
+    >
+      {errorMsg ? <InlineError message={errorMsg} onRetry={() => load(range)} /> : null}
 
-    if (!data) return null;
-
-    const { summary = {}, topStores = [], topCountries = [], monthlyTrend = [] } = data;
-    const trendData = monthlyTrend.map(m => ({ name: MonthLabel({ year: m._id.year, month: m._id.month }), earnings: m.netEarnings, streams: m.quantity }));
-    const storeTotal = topStores.reduce((s, st) => s + st.netEarnings, 0);
-
-    return (
-        <div className="space-y-6">
-            {/* Hero stats */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <StatCard icon={DollarSign} iconClass="bg-purple-900/50 text-purple-400" label="Total Revenue" value={formatCurrency(summary.totalNetEarnings)} sub="lifetime net" />
-                <StatCard icon={Music} iconClass="bg-blue-900/50 text-blue-400" label="Total Streams" value={formatNumber(summary.totalQuantity)} sub="all platforms" />
-                <StatCard icon={Layers} iconClass="bg-pink-900/50 text-pink-400" label="Platforms" value={topStores.length} sub="active stores" />
-                <StatCard icon={Users} iconClass="bg-teal-900/50 text-teal-400" label="Countries" value={topCountries.length} sub="reaching" />
-            </div>
-
-            {/* Revenue trend */}
-            {trendData.length > 0 && (
-                <div className="bg-gray-900/60 border border-gray-800 rounded-xl p-5">
-                    <h3 className="text-sm font-semibold text-gray-300 mb-4">Revenue Over Time</h3>
-                    <div className="h-52">
-                        <ResponsiveContainer width="100%" height="100%">
-                            <AreaChart data={trendData}>
-                                <defs>
-                                    <linearGradient id="earnGrad" x1="0" y1="0" x2="0" y2="1">
-                                        <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.4} />
-                                        <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0} />
-                                    </linearGradient>
-                                </defs>
-                                <XAxis dataKey="name" tick={{ fill: '#6b7280', fontSize: 11 }} tickLine={false} axisLine={false} />
-                                <YAxis hide />
-                                <Tooltip content={<CustomTooltip />} />
-                                <Area type="monotone" dataKey="earnings" stroke="#8b5cf6" strokeWidth={2} fill="url(#earnGrad)" dot={false} />
-                            </AreaChart>
-                        </ResponsiveContainer>
-                    </div>
-                </div>
-            )}
-
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                {/* Stores */}
-                <div className="bg-gray-900/60 border border-gray-800 rounded-xl p-5">
-                    <h3 className="text-sm font-semibold text-gray-300 mb-4">Revenue by Platform</h3>
-                    <div className="h-52 mb-4">
-                        <ResponsiveContainer width="100%" height="100%">
-                            <PieChart>
-                                <Pie data={topStores} dataKey="netEarnings" nameKey="_id" cx="50%" cy="50%" outerRadius={75} innerRadius={40} label={false}>
-                                    {topStores.map(s => <Cell key={s._id} fill={getPlatformColor(s._id)} />)}
-                                </Pie>
-                                <Tooltip content={({ active, payload }) => active && payload?.[0] ? (
-                                    <div className="bg-gray-800 border border-gray-700 rounded-lg p-2 text-xs">
-                                        <p style={{ color: getPlatformColor(payload[0].name) }}>{payload[0].name}</p>
-                                        <p className="text-white font-bold">{formatCurrency(payload[0].value)}</p>
-                                    </div>
-                                ) : null} />
-                            </PieChart>
-                        </ResponsiveContainer>
-                    </div>
-                    <div className="space-y-2 max-h-48 overflow-y-auto">
-                        {topStores.map((s, i) => (
-                            <button key={s._id} onClick={() => onSelectStore(s._id)}
-                                className="w-full flex items-center gap-2 hover:bg-gray-800/50 rounded-lg px-2 py-1.5 transition-colors text-left">
-                                <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ background: getPlatformColor(s._id) }} />
-                                <span className="text-gray-300 text-sm flex-1 truncate">{s._id}</span>
-                                <span className="text-purple-400 text-sm font-medium">{formatCurrency(s.netEarnings)}</span>
-                            </button>
-                        ))}
-                    </div>
-                </div>
-
-                {/* Countries */}
-                <div className="bg-gray-900/60 border border-gray-800 rounded-xl p-5">
-                    <h3 className="text-sm font-semibold text-gray-300 mb-4">Top Countries</h3>
-                    <div className="h-72 overflow-y-auto">
-                        <ResponsiveContainer width="100%" height={Math.max(220, topCountries.length * 28)}>
-                            <BarChart data={topCountries.slice(0, 15)} layout="vertical" margin={{ left: 20, right: 60 }}
-                                onClick={(d) => d?.activePayload?.[0] && onSelectCountry(d.activePayload[0].payload._id)}>
-                                <XAxis type="number" hide />
-                                <YAxis type="category" dataKey="_id" tick={{ fill: '#9ca3af', fontSize: 11 }} width={30} />
-                                <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgba(255,255,255,0.04)' }} />
-                                <Bar dataKey="netEarnings" radius={[0, 4, 4, 0]} cursor="pointer" label={{ position: 'right', fill: '#9ca3af', fontSize: 10, formatter: (v) => formatCurrency(v) }}>
-                                    {topCountries.slice(0, 15).map((_, i) => <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />)}
-                                </Bar>
-                            </BarChart>
-                        </ResponsiveContainer>
-                    </div>
-                </div>
-            </div>
+      {/* Toolbar: Range + Metric + Compare toggle */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <CorbelSegmented
+            small
+            layoutId="rev-overview-range"
+            label="Reporting range"
+            value={range}
+            onChange={setRange}
+            items={RANGE_OPTIONS}
+          />
+          <CorbelSegmented
+            small
+            layoutId="rev-overview-metric"
+            label="Chart metric"
+            value={metric}
+            onChange={setMetric}
+            items={[
+              { id: 'earnings', label: 'Revenue' },
+              { id: 'streams', label: 'Streams' },
+            ]}
+          />
         </div>
-    );
+        <label className="inline-flex cursor-pointer items-center gap-2.5 text-xs font-medium cb-muted">
+          <CorbelSwitch
+            id="rev-compare-switch"
+            label="Compare against previous period"
+            checked={comparePrev}
+            onChange={setComparePrev}
+          />
+          <span>vs previous period</span>
+        </label>
+      </div>
+
+      {/* 5-Column KPI Sparkline Strip */}
+      <CorbelSparkKpiStrip items={kpiItems} colsClass="lg:grid-cols-5" />
+
+      {/* 8-col Comparison Area Chart + 4-col Store Split */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div className="lg:col-span-8">
+          <CorbelComparisonAreaChart
+            title={metric === 'streams' ? 'Streams over time' : 'Revenue over time'}
+            subtitle={`Reporting window: ${range === 'ALL' ? 'Up to 24 latest months' : `Latest ${range}`}, all stores`}
+            totalValue={metric === 'streams' ? curPeriodQty : curPeriodEarn}
+            deltaPct={metric === 'streams' ? qtyDeltaPct : earnDeltaPct}
+            series={chartSeries}
+            showComparison={hasPrev}
+            formatValue={metric === 'streams' ? formatCompactNumber : formatCurrency}
+            formatAxis={
+              metric === 'streams'
+                ? formatCompactNumber
+                : (v) => (v >= 1000 ? `$${(v / 1000).toFixed(1)}k` : `$${v.toFixed(2)}`)
+            }
+          />
+        </div>
+
+        <div className="lg:col-span-4">
+          <CorbelSplitCard
+            title="Lead Store vs Rest"
+            left={{
+              label: topStore?._id || 'Top Store',
+              sub: `${formatNumber(topStore?.quantity || 0)} streams · ${topStore?.trackCount || 0} tracks`,
+              value: topStoreRev,
+              color: 'var(--cb-c1)',
+            }}
+            right={{
+              label: 'All Other DSPs',
+              sub: `${Math.max(0, storeCount - 1)} additional platforms`,
+              value: otherStoresRev,
+              color: 'var(--cb-c2)',
+            }}
+            formatValue={formatCurrency}
+            insight={
+              topStore?._id
+                ? `${topStore._id} accounts for ${Math.round((topStoreRev / Math.max(0.0001, netEarnings)) * 100)}% of total reported net earnings across ${countryCount} territories.`
+                : 'Upload LANDR royalty reports in admin to compute platform splits.'
+            }
+          />
+        </div>
+      </div>
+
+      {/* 5-col Funnel + 7-col Top Earning Tracks */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div className="lg:col-span-5">
+          <CorbelFunnelCard
+            title="Catalog monetization funnel"
+            subtitle="From releases to active payout stores"
+            steps={
+              funnel.length
+                ? funnel
+                : [
+                    { label: 'Active Stores', value: storeCount },
+                    { label: 'Top Markets', value: Math.min(countryCount, topCountries.length) },
+                  ]
+            }
+          />
+        </div>
+        <div className="lg:col-span-7">
+          <CorbelTopItemsCard
+            title="Top Earning Tracks"
+            items={topTrackItems}
+            formatPrimary={formatCurrency}
+            formatSecondary={(n) => `${formatNumber(n)} streams`}
+            onSelectItem={(item) =>
+              onSelectTrack?.({
+                _id: item.raw?._id,
+                isrc: item.raw?.isrc,
+                title: item.raw?.track || item.title,
+              })
+            }
+          />
+        </div>
+      </div>
+
+      {/* Store x Country Matrix + Platform Share Donut */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <section className="cb-pane p-5 lg:col-span-7">
+          <CorbelHeatmap
+            title="Store × Country intensity"
+            tip="Click any cell to inspect that store breakdown"
+            rows={storeCountryMatrix?.rows || []}
+            cols={storeCountryMatrix?.cols || []}
+            values={storeCountryMatrix?.values || []}
+            amounts={storeCountryMatrix?.amounts || []}
+            unit="streams"
+            onCellClick={(storeName) => onSelectStore?.(storeName)}
+          />
+        </section>
+
+        <section className="cb-pane p-5 lg:col-span-5">
+          <CorbelDonut
+            title="Platform share"
+            tip="Click a slice or row to inspect that store"
+            totalLabel="all stores combined"
+            parts={donutParts}
+            totalValue={netEarnings}
+            formatTotal={formatCurrency}
+            formatPart={formatMoney}
+            onSelectPart={(part) => onSelectStore?.(part.id || part.label)}
+          />
+        </section>
+      </div>
+    </CorbelHandoff>
+  );
 }

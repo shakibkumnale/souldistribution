@@ -1,13 +1,11 @@
 // src/app/artists/[slug]/page.jsx
-import { notFound } from 'next/navigation';
 import connectToDatabase from '@/lib/db';
 import Artist from '@/models/Artist';
-import Release from '@/models/Release';
 import ArtistProfile from '@/components/artists/ArtistProfile';
-import { serializeMongoDB } from '@/lib/utils';
-import { FullPageLoader } from '@/components/ui/LoadingSpinner';
+import { getPublicArtistBySlug } from '@/lib/public-queries';
 import { FullPageError } from '@/components/ui/ErrorDisplay';
-import { Suspense } from 'react';
+
+export const revalidate = 3600;
 
 // Define viewport separately from metadata
 export const viewport = {
@@ -16,33 +14,62 @@ export const viewport = {
   maximumScale: 5,
 };
 
+export async function generateStaticParams() {
+  try {
+    await connectToDatabase();
+    const artists = await Artist.find({ slug: { $exists: true, $ne: '' } })
+      .select('slug')
+      .lean();
+    return artists
+      .filter((artist) => artist.slug)
+      .map((artist) => ({ slug: artist.slug }));
+  } catch (error) {
+    console.error('Error generating artist paths:', error);
+    return [];
+  }
+}
+
 export async function generateMetadata({ params }) {
   const { slug } = await params;
-  await connectToDatabase();
-  const artist = await Artist.findOne({ slug });
-  
-  if (!artist) {
+  const data = await getPublicArtistBySlug(slug);
+
+  if (!data?.artist) {
     return {
-      title: 'Artist Not Found',
+      title: 'Artist Not Found | Soul Distribution',
+      robots: { index: false, follow: false },
     };
   }
-  
-  const imageUrl = artist.profileImage || '/default-artist-profile.jpg';
-  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://souldistribution.com';
+
+  const { artist, releases = [] } = data;
+  const genres = Array.isArray(artist.genres) && artist.genres.length > 0
+    ? artist.genres
+    : Array.isArray(artist.spotifyData?.genres) ? artist.spotifyData.genres : [];
+  const genreText = genres.length > 0 ? genres.slice(0, 3).join(', ') : 'Independent Music';
+  const trackTitles = releases.map((r) => r.title).filter(Boolean).slice(0, 3).join(', ');
+
+  const baseUrl = 'https://souldistribution.in';
   const canonicalUrl = `${baseUrl}/artists/${slug}`;
-  
-  // Dynamic OG Image URL
   const ogImageUrl = `${baseUrl}/api/og/artist?slug=${slug}`;
-  
+
+  const description = artist.bio?.trim()
+    ? artist.bio.trim()
+    : trackTitles
+      ? `Listen to ${artist.name} (${genreText}) on Soul Distribution. Stream ${trackTitles} and explore official releases across Spotify, Apple Music, and YouTube.`
+      : `${artist.name} (${genreText}) — official artist profile and music catalog distributed worldwide through Soul Distribution.`;
+
+  const title = genres.length > 0
+    ? `${artist.name} (${genres[0]}) | Soul Distribution`
+    : `${artist.name} — Music & Releases | Soul Distribution`;
+
   return {
-    title: `${artist.name} | Soul Distribution`,
-    description: artist.bio || `${artist.name} is an independent artist distributing music worldwide through Soul Distribution. Stream their releases on Spotify, Apple Music, and other platforms.`,
+    title,
+    description,
     alternates: {
       canonical: canonicalUrl,
     },
     openGraph: {
-      title: `${artist.name} | Soul Distribution`,
-      description: artist.bio || `Discover music by ${artist.name}`,
+      title,
+      description,
       type: 'profile',
       url: canonicalUrl,
       images: [
@@ -61,74 +88,60 @@ export async function generateMetadata({ params }) {
     },
     twitter: {
       card: 'summary_large_image',
-      title: `${artist.name} | Soul Distribution`,
-      description: artist.bio || `Discover music by ${artist.name}`,
+      title,
+      description,
       images: [ogImageUrl],
     },
   };
 }
 
 async function getArtistData(slug) {
-  await connectToDatabase();
-  const artist = await Artist.findOne({ slug }).lean();
-  
-  if (!artist) {
-    return null;
-  }
-  
-  const releases = await Release.find({ artists: artist._id })
-    .populate('artists')
-    .sort({ releaseDate: -1 })
-    .lean();
-  
-  const releasesWithArtistInfo = releases.map(release => {
-    return {
-      ...release,
-      artistName: artist.name
-    };
-  });
-  
-  return {
-    artist: serializeMongoDB(artist),
-    releases: serializeMongoDB(releasesWithArtistInfo)
-  };
+  return getPublicArtistBySlug(slug);
 }
 
 export default async function ArtistPage({ params }) {
   const { slug } = await params;
-  return (
-    <Suspense fallback={<FullPageLoader text="Loading artist..." variant="headphones" />}>
-      <ArtistPageContent slug={slug} />
-    </Suspense>
-  );
-}
 
-async function ArtistPageContent({ slug }) {
   try {
     const data = await getArtistData(slug);
-    
+
     if (!data) {
       return <FullPageError errorType="artist_not_found" />;
     }
 
-    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://souldistribution.com';
+    const baseUrl = 'https://souldistribution.in';
     const canonicalUrl = `${baseUrl}/artists/${slug}`;
+    const artistImage = data.artist.image || data.artist.spotifyData?.images?.[0]?.url || `${baseUrl}/images/placeholder-artist.jpg`;
+    const spotifySameAs = data.artist.spotifyUrl
+      ? (data.artist.spotifyUrl.startsWith('http') ? data.artist.spotifyUrl : `https://open.spotify.com/artist/${data.artist.spotifyUrl}`)
+      : (data.artist.spotifyArtistId ? `https://open.spotify.com/artist/${data.artist.spotifyArtistId}` : null);
 
-    // Generate JSON-LD data
     const jsonLd = {
       '@context': 'https://schema.org',
-      '@type': 'MusicGroup',
-      name: data.artist.name,
-      description: data.artist.bio,
-      image: data.artist.profileImage,
-      url: canonicalUrl,
-      sameAs: [
-        ...(data.artist.spotifyUrl ? [`https://open.spotify.com/artist/${data.artist.spotifyUrl}`] : []),
-        ...(data.artist.youtubeUrl ? [`https://youtube.com/channel/${data.artist.youtubeUrl}`] : []),
-        ...(data.artist.instagramUrl ? [`https://instagram.com/${data.artist.instagramUrl}`] : []),
+      '@graph': [
+        {
+          '@type': 'MusicGroup',
+          name: data.artist.name,
+          description: data.artist.bio || `${data.artist.name} on Soul Distribution`,
+          image: artistImage,
+          url: canonicalUrl,
+          sameAs: [
+            ...(spotifySameAs ? [spotifySameAs] : []),
+            ...(data.artist.youtubeUrl ? [data.artist.youtubeUrl.startsWith('http') ? data.artist.youtubeUrl : `https://youtube.com/channel/${data.artist.youtubeUrl}`] : []),
+            ...(data.artist.instagramUrl ? [data.artist.instagramUrl.startsWith('http') ? data.artist.instagramUrl : `https://instagram.com/${data.artist.instagramUrl}`] : []),
+          ],
+        },
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: baseUrl },
+            { '@type': 'ListItem', position: 2, name: 'Artists', item: `${baseUrl}/artists` },
+            { '@type': 'ListItem', position: 3, name: data.artist.name, item: canonicalUrl },
+          ],
+        },
       ],
     };
-    
+
     return (
       <>
         <script

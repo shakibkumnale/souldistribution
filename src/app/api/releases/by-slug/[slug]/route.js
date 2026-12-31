@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb';
 import { ObjectId } from 'mongodb';
+import { PUBLIC_ARTIST_PROJECTION } from '@/lib/cache-tags';
 
 // Helper function to ensure all MongoDB ObjectIds are properly serialized
 function serializeData(obj) {
@@ -80,7 +81,7 @@ export async function GET(request, { params }) {
         );
         
         artists = await db.collection('artists')
-          .find({ _id: { $in: artistIds } })
+          .find({ _id: { $in: artistIds } }, { projection: PUBLIC_ARTIST_PROJECTION })
           .toArray();
           
         // Add full artist data to the release

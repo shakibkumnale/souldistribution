@@ -1,18 +1,11 @@
 // src/app/releases/[slug]/page.jsx
-import { notFound } from 'next/navigation';
-import Image from 'next/image';
-import Link from 'next/link';
-import { Music, Play, Disc3, Calendar, ExternalLink } from 'lucide-react';
-import MediaPlayer from '@/components/releases/MediaPlayer';
 import connectToDatabase from '@/lib/db';
 import Release from '@/models/Release';
-import Artist from '@/models/Artist';
-import { formatDate } from '@/lib/utils';
 import ReleaseDetails from '@/components/releases/ReleaseDetails';
-import { serializeMongoDB } from '@/lib/utils';
-import { FullPageLoader } from '@/components/ui/LoadingSpinner';
+import { getPublicReleaseBySlug } from '@/lib/public-queries';
 import { FullPageError } from '@/components/ui/ErrorDisplay';
-import { Suspense } from 'react';
+
+export const revalidate = 3600;
 
 // Define viewport separately from metadata
 export const viewport = {
@@ -24,11 +17,13 @@ export const viewport = {
 export async function generateStaticParams() {
   try {
     await connectToDatabase();
-    const releases = await Release.find({}).select('slug').lean();
+    const releases = await Release.find({ slug: { $exists: true, $ne: '' } }).select('slug').lean();
     
-    return releases.map(release => ({
-      slug: release.slug,
-    }));
+    return releases
+      .filter((release) => release.slug)
+      .map((release) => ({
+        slug: release.slug,
+      }));
   } catch (error) {
     console.error('Error generating paths:', error);
     return [];
@@ -37,13 +32,13 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
-  await connectToDatabase();
-  const release = await Release.findOne({ slug })
-    .populate('artists');
+  const data = await getPublicReleaseBySlug(slug);
+  const release = data?.release;
 
   if (!release) {
     return {
-      title: 'Release Not Found',
+      title: 'Release Not Found | Soul Distribution',
+      robots: { index: false, follow: false },
     };
   }
 
@@ -51,9 +46,8 @@ export async function generateMetadata({ params }) {
     ? release.artists[0].name 
     : 'Unknown Artist';
 
-  const imageUrl = release.coverImage || '/default-release-cover.jpg';
   const releaseDate = new Date(release.releaseDate).toISOString();
-  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://souldistribution.com';
+  const baseUrl = 'https://souldistribution.in';
   const canonicalUrl = `${baseUrl}/releases/${slug}`;
   
   // Dynamic OG Image URL
@@ -100,61 +94,67 @@ export async function generateMetadata({ params }) {
   };
 }
 
-async function getReleaseData(slug) {
-    await connectToDatabase();
-  const release = await Release.findOne({ slug })
-    .populate('artists')
-    .lean();
-    
-    if (!release) {
-      return null;
-    }
-    
-  // Get artist from the populated artists array
-  const artist = release.artists && release.artists.length > 0 ? release.artists[0] : null;
-
-  // Get more releases from the same artist if we have an artist
-  let moreReleases = [];
-  if (artist) {
-    moreReleases = await Release.find({
-      artists: artist._id,
-      _id: { $ne: release._id } 
-    })
-      .sort({ releaseDate: -1 })
-      .limit(4)
-      .populate('artists')
-      .lean();
-  }
-    
-    return {
-    release: serializeMongoDB(release),
-    moreReleases: serializeMongoDB(moreReleases)
-  };
-}
-
 export default async function ReleasePage({ params }) {
   const { slug } = await params;
-  return (
-    <Suspense fallback={<FullPageLoader text="Loading release..." variant="disc" />}>
-      <ReleasePageContent slug={slug} />
-    </Suspense>
-  );
-}
 
-async function ReleasePageContent({ slug }) {
   try {
-    const data = await getReleaseData(slug);
+    const data = await getPublicReleaseBySlug(slug);
     
     if (!data) {
       return <FullPageError errorType="release_not_found" />;
     }
 
-    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://souldistribution.com';
+    const { release, moreReleases } = data;
+    const baseUrl = 'https://souldistribution.in';
     const canonicalUrl = `${baseUrl}/releases/${slug}`;
+    const mainArtist = release.artists?.[0] || null;
+    const isAlbum = release.type === 'Album' || release.type === 'EP';
+    const releaseDateIso = release.releaseDate ? new Date(release.releaseDate).toISOString().slice(0, 10) : undefined;
+    const durationIso =
+      release.duration_ms && release.duration_ms > 0
+        ? `PT${Math.floor(release.duration_ms / 60000)}M${Math.round((release.duration_ms % 60000) / 1000)}S`
+        : undefined;
+
+    const jsonLd = {
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': isAlbum ? 'MusicAlbum' : 'MusicRecording',
+          name: release.title,
+          url: canonicalUrl,
+          image: release.coverImage || undefined,
+          ...(releaseDateIso ? { datePublished: releaseDateIso } : {}),
+          ...(durationIso ? { duration: durationIso } : {}),
+          ...(release.isrc ? { isrcCode: release.isrc } : {}),
+          ...(mainArtist
+            ? {
+                byArtist: {
+                  '@type': 'MusicGroup',
+                  name: mainArtist.name,
+                  ...(mainArtist.slug ? { url: `${baseUrl}/artists/${mainArtist.slug}` } : {}),
+                },
+              }
+            : {}),
+          ...(release.spotifyUrl ? { sameAs: [release.spotifyUrl] } : {}),
+        },
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: baseUrl },
+            { '@type': 'ListItem', position: 2, name: 'Releases', item: `${baseUrl}/releases` },
+            { '@type': 'ListItem', position: 3, name: release.title, item: canonicalUrl },
+          ],
+        },
+      ],
+    };
 
     return (
       <>
-        <ReleaseDetails release={data.release} moreReleases={data.moreReleases} />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        />
+        <ReleaseDetails release={release} moreReleases={moreReleases} />
       </>
     );
   } catch (error) {

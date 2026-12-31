@@ -1,173 +1,309 @@
 'use client';
-import { useState, useEffect, useCallback } from 'react';
-import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from 'recharts';
-import { Disc3, Loader2 } from 'lucide-react';
-import { formatCurrency, formatNumber, getPlatformColor, PlatformBadge, PlatformBar, BackButton, Skeleton, TrackRow } from './shared';
 
-// ── Artist Cards ─────────────────────────────
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { Loader2, Disc3 } from 'lucide-react';
+import { CorbelAvatar, CorbelHandoff, CorbelTiltSurface } from '@/components/corbel/CorbelPrimitives';
+import { GsapPagination } from '@/components/corbel/GsapMotionKit';
+import { InlineError } from '@/components/ui/ErrorDisplay';
+import { requestJson } from '@/lib/http-client';
+import { isAbortError } from '@/lib/error-reporter';
+import {
+  formatCurrency,
+  formatNumber,
+  PlatformBadge,
+  PlatformBar,
+  BackButton,
+  Skeleton,
+} from './shared';
 
 function ArtistCard({ artist, rank, onClick }) {
-    return (
-        <button onClick={onClick}
-            className="text-left bg-gray-900/80 border border-gray-800 rounded-xl p-5 hover:border-purple-600/60 hover:bg-gray-900 transition-all group w-full">
-            <div className="flex items-center gap-3 mb-4">
-                {artist.image
-                    ? <img src={artist.image} alt={artist.name} className="w-12 h-12 rounded-full object-cover ring-2 ring-gray-700 group-hover:ring-purple-600 transition-all" />
-                    : <div className="w-12 h-12 rounded-full bg-gradient-to-br from-purple-700 to-pink-600 flex items-center justify-center text-lg font-bold text-white">{artist.name?.[0]}</div>}
-                <div className="flex-1 min-w-0">
-                    <p className="font-semibold text-gray-100 truncate group-hover:text-purple-300 transition-colors">{artist.name}</p>
-                    <p className="text-xs text-gray-500">{artist.releaseCount} release{artist.releaseCount !== 1 ? 's' : ''}</p>
-                </div>
-                {rank < 4 && <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-purple-900/60 text-purple-300">#{rank}</span>}
-            </div>
-            <p className="text-2xl font-bold text-purple-400 mb-1">{formatCurrency(artist.totalNetEarnings)}</p>
-            <p className="text-xs text-gray-500 mb-3">lifetime net earnings</p>
-            {artist.topPlatform && <PlatformBadge store={artist.topPlatform} />}
-            <PlatformBar platformBreakdown={artist.platformBreakdown} total={artist.totalNetEarnings} />
-        </button>
-    );
+  return (
+    <CorbelTiltSurface maxTilt={2.6}>
+      <button
+        type="button"
+        onClick={onClick}
+        className="cb-pane group w-full p-5 text-left"
+      >
+      <div className="mb-3 flex items-center gap-3">
+        <CorbelAvatar name={artist.name} image={artist.image} size={46} ring />
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-semibold transition-colors group-hover:text-[var(--cb-primary-ink)]">
+            {artist.name}
+          </p>
+          <p className="cb-faint text-xs">
+            {artist.releaseCount} release{artist.releaseCount !== 1 ? 's' : ''}
+          </p>
+        </div>
+        <span className="cb-well cb-faint rounded-full px-2.5 py-0.5 text-xs font-semibold">
+          #{rank}
+        </span>
+      </div>
+      <p className="mb-1.5 text-[24px] font-semibold tracking-[-0.025em] text-[var(--cb-primary-ink)]">
+        {formatCurrency(artist.totalNetEarnings)}
+      </p>
+      <p className="cb-faint mb-2.5 text-xs">{formatNumber(artist.totalQuantity)} total streams</p>
+      {artist.topPlatform ? <PlatformBadge store={artist.topPlatform} /> : null}
+      <PlatformBar platformBreakdown={artist.platformBreakdown} total={artist.totalNetEarnings} />
+    </button>
+    </CorbelTiltSurface>
+  );
 }
-
-// ── Artist Detail (releases list) ────────────
 
 function ArtistDetail({ artist, onBack, onSelectRelease }) {
-    const [releases, setReleases] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [page, setPage] = useState(1);
-    const [hasMore, setHasMore] = useState(true);
-    const [loadingMore, setLoadingMore] = useState(false);
-    const LIMIT = 15;
+  const [releases, setReleases] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const abortRef = useRef(null);
+  const LIMIT = 20;
 
-    const load = useCallback(async (pg, append) => {
-        if (pg === 1) setLoading(true); else setLoadingMore(true);
-        const res = await fetch(`/api/analytics/revenue?view=releases&artist=${artist._id}&page=${pg}&limit=${LIMIT}`);
-        const d = await res.json();
-        const list = d.releases || [];
-        if (append) setReleases(prev => [...prev, ...list]); else setReleases(list);
+  const load = useCallback(
+    async (pg, append) => {
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+      if (pg === 1) setLoading(true);
+      else setLoadingMore(true);
+      setErrorMsg('');
+      try {
+        const d = await requestJson(
+          `/api/analytics/revenue?view=releases&artist=${artist._id}&page=${pg}&limit=${LIMIT}`,
+          { signal: controller.signal }
+        );
+        if (controller.signal.aborted) return;
+        const list = d?.releases || [];
+        if (append) setReleases((prev) => [...prev, ...list]);
+        else setReleases(list);
         setHasMore(list.length === LIMIT);
-        if (pg === 1) setLoading(false); else setLoadingMore(false);
-    }, [artist._id]);
+      } catch (err) {
+        if (isAbortError(err)) return;
+        setErrorMsg(err?.userMessage || 'Unable to load artist releases.');
+      } finally {
+        if (!controller.signal.aborted) {
+          if (pg === 1) setLoading(false);
+          else setLoadingMore(false);
+        }
+      }
+    },
+    [artist._id]
+  );
 
-    useEffect(() => { load(1, false); }, [load]);
+  useEffect(() => {
+    load(1, false);
+    return () => abortRef.current?.abort();
+  }, [load]);
 
-    const platformTotals = {};
-    releases.forEach(r => r.platformBreakdown?.forEach(({ store, netEarnings }) => { platformTotals[store] = (platformTotals[store] || 0) + netEarnings; }));
-    const pieData = Object.entries(platformTotals).map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value).slice(0, 8);
+  const platformTotals = {};
+  releases.forEach((r) =>
+    r.platformBreakdown?.forEach(({ store, netEarnings }) => {
+      platformTotals[store] = (platformTotals[store] || 0) + netEarnings;
+    })
+  );
+  const topPlatforms = Object.entries(platformTotals)
+    .map(([store, netEarnings]) => ({ store, netEarnings }))
+    .sort((a, b) => b.netEarnings - a.netEarnings);
 
-    return (
-        <div>
-            <BackButton onClick={onBack} label="All Artists" />
-            <div className="flex items-center gap-4 mb-6 p-5 bg-gray-900/60 border border-gray-800 rounded-xl">
-                {artist.image
-                    ? <img src={artist.image} alt={artist.name} className="w-16 h-16 rounded-full object-cover ring-2 ring-purple-600" />
-                    : <div className="w-16 h-16 rounded-full bg-gradient-to-br from-purple-700 to-pink-600 flex items-center justify-center text-2xl font-bold text-white">{artist.name?.[0]}</div>}
-                <div>
-                    <h2 className="text-2xl font-bold text-white">{artist.name}</h2>
-                    <p className="text-purple-400 font-semibold">{formatCurrency(artist.totalNetEarnings)} <span className="text-gray-500 font-normal text-sm">lifetime</span></p>
-                </div>
+  return (
+    <div>
+      <BackButton onClick={onBack} label="All Artists" />
+      <div className="cb-pane mb-6 flex flex-wrap items-center gap-4 p-5">
+        <CorbelAvatar name={artist.name} image={artist.image} size={64} ring />
+        <div className="min-w-0 flex-1">
+          <h2 className="text-2xl font-bold tracking-[-0.02em]">{artist.name}</h2>
+          <p className="font-semibold text-[var(--cb-primary-ink)]">
+            {formatCurrency(artist.totalNetEarnings)}{' '}
+            <span className="cb-faint text-sm font-normal">
+              lifetime · {formatNumber(artist.totalQuantity)} streams
+            </span>
+          </p>
+          {topPlatforms.length > 0 ? (
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
+              {topPlatforms.slice(0, 5).map((p) => (
+                <PlatformBadge key={p.store} store={p.store} earnings={p.netEarnings} />
+              ))}
             </div>
-
-            {loading ? <div className="flex justify-center h-40 items-center"><Loader2 className="w-8 h-8 text-purple-400 animate-spin" /></div> : (
-                <>
-                    {pieData.length > 0 && (
-                        <div className="bg-gray-900/60 border border-gray-800 rounded-xl p-5 mb-6">
-                            <h3 className="text-sm font-semibold text-gray-300 mb-3">Revenue by Platform</h3>
-                            <div className="h-48">
-                                <ResponsiveContainer width="100%" height="100%">
-                                    <PieChart>
-                                        <Pie data={pieData} dataKey="value" nameKey="name" cx="40%" cy="50%" outerRadius={80} label={false}>
-                                            {pieData.map(e => <Cell key={e.name} fill={getPlatformColor(e.name)} />)}
-                                        </Pie>
-                                        <Tooltip content={({ active, payload }) => active && payload?.[0] ? <div className="bg-gray-800 border border-gray-700 rounded p-2 text-xs"><p style={{ color: getPlatformColor(payload[0].name) }}>{payload[0].name}</p><p className="text-white font-bold">{formatCurrency(payload[0].value)}</p></div> : null} />
-                                        <Legend layout="vertical" align="right" verticalAlign="middle" formatter={v => <span className="text-xs text-gray-300">{v}</span>} />
-                                    </PieChart>
-                                </ResponsiveContainer>
-                            </div>
-                        </div>
-                    )}
-
-                    <div className="bg-gray-900/60 border border-gray-800 rounded-xl overflow-hidden">
-                        <div className="px-5 py-3 border-b border-gray-800">
-                            <h3 className="text-sm font-semibold text-gray-300">Releases — 1 row per track (ISRC)</h3>
-                        </div>
-                        <table className="w-full text-sm">
-                            <thead><tr className="border-b border-gray-800"><th className="px-4 py-2 text-gray-400 font-medium text-left">Track</th><th className="px-4 py-2 text-gray-400 text-right">Earnings</th><th className="px-4 py-2 text-gray-400 text-right hidden sm:table-cell">Streams</th><th className="px-4 py-2 text-gray-400 hidden lg:table-cell">Platforms</th></tr></thead>
-                            <tbody>
-                                {releases.map((r, i) => (
-                                    <tr key={r._id || r.isrc || i} className="border-b border-gray-800/40 hover:bg-gray-800/30 cursor-pointer" onClick={() => onSelectRelease(r, artist)}>
-                                        <td className="px-4 py-3">
-                                            <div className="flex items-center gap-3">
-                                                {r.coverImage ? <img src={r.coverImage} alt="" className="w-9 h-9 rounded object-cover flex-shrink-0" /> : <div className="w-9 h-9 rounded bg-gray-800 flex items-center justify-center flex-shrink-0"><Disc3 className="w-4 h-4 text-gray-600" /></div>}
-                                                <div className="min-w-0">
-                                                    <p className="text-gray-200 font-medium truncate">{r.title}</p>
-                                                    {r.isrc && <p className="font-mono text-xs text-gray-600">{r.isrc}</p>}
-                                                </div>
-                                            </div>
-                                        </td>
-                                        <td className="px-4 py-3 text-right font-semibold text-purple-400">{formatCurrency(r.totalNetEarnings)}</td>
-                                        <td className="px-4 py-3 text-right text-gray-500 hidden sm:table-cell">{formatNumber(r.totalQuantity)}</td>
-                                        <td className="px-4 py-3 hidden lg:table-cell">
-                                            <div className="flex flex-wrap gap-1">{r.platformBreakdown?.slice(0, 3).map(p => <PlatformBadge key={p.store} store={p.store} earnings={p.netEarnings} />)}</div>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                        {hasMore && (
-                            <div className="flex justify-center p-4">
-                                <button onClick={() => { const next = page + 1; setPage(next); load(next, true); }} disabled={loadingMore}
-                                    className="text-sm text-gray-400 hover:text-purple-300 flex items-center gap-2">
-                                    {loadingMore && <Loader2 className="w-4 h-4 animate-spin" />} Load More
-                                </button>
-                            </div>
-                        )}
-                    </div>
-                </>
-            )}
+          ) : null}
         </div>
-    );
+      </div>
+
+      {errorMsg ? <InlineError message={errorMsg} onRetry={() => load(1, false)} className="mb-4" /> : null}
+      {loading ? (
+        <Skeleton className="h-64 w-full" />
+      ) : (
+        <div className="cb-pane overflow-hidden">
+          <div className="border-b border-[var(--cb-line)] px-5 py-3.5">
+            <h3 className="text-sm font-semibold">Releases &amp; Track Royalties (ISRC)</h3>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="cb-faint border-b border-[var(--cb-line)] text-left text-xs uppercase tracking-wider">
+                  <th className="px-4 py-3">Release</th>
+                  <th className="px-4 py-3 text-right">Earnings</th>
+                  <th className="hidden px-4 py-3 text-right sm:table-cell">Streams</th>
+                  <th className="hidden px-4 py-3 lg:table-cell">Platforms</th>
+                </tr>
+              </thead>
+              <tbody>
+                {releases.map((r, i) => (
+                  <tr
+                    key={r._id || r.isrc || i}
+                    onClick={() => onSelectRelease(r, artist)}
+                    className="cb-row cursor-pointer border-b border-[var(--cb-line)] transition-colors"
+                  >
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-3">
+                        {r.coverImage ? (
+                          <img
+                            src={r.coverImage}
+                            alt=""
+                            className="h-9 w-9 flex-shrink-0 rounded-lg object-cover border border-[var(--cb-line)]"
+                          />
+                        ) : (
+                          <div className="cb-well grid h-9 w-9 flex-shrink-0 place-items-center rounded-lg">
+                            <Disc3 className="cb-faint h-4 w-4" aria-hidden="true" />
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold">{r.title}</p>
+                          {r.isrc ? <p className="cb-faint font-mono text-xs">{r.isrc}</p> : null}
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 text-right font-semibold text-[var(--cb-primary-ink)]">
+                      {formatCurrency(r.totalNetEarnings)}
+                    </td>
+                    <td className="cb-muted hidden px-4 py-3 text-right sm:table-cell">
+                      {formatNumber(r.totalQuantity)}
+                    </td>
+                    <td className="hidden px-4 py-3 lg:table-cell">
+                      <div className="flex flex-wrap gap-1">
+                        {r.platformBreakdown?.slice(0, 3).map((p) => (
+                          <PlatformBadge key={p.store} store={p.store} earnings={p.netEarnings} />
+                        ))}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {hasMore ? (
+            <div className="flex justify-center border-t border-[var(--cb-line)] p-4">
+              <button
+                type="button"
+                onClick={() => {
+                  const next = page + 1;
+                  setPage(next);
+                  load(next, true);
+                }}
+                disabled={loadingMore}
+                className="cb-btn cb-btn-sm"
+              >
+                {loadingMore ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                <span>Load More</span>
+              </button>
+            </div>
+          ) : null}
+        </div>
+      )}
+    </div>
+  );
 }
 
-// ── Main Artists Tab ─────────────────────────
-
 export default function ArtistsTab({ onSelectRelease }) {
-    const [artists, setArtists] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [page, setPage] = useState(1);
-    const [hasMore, setHasMore] = useState(true);
-    const [loadingMore, setLoadingMore] = useState(false);
-    const [selectedArtist, setSelectedArtist] = useState(null);
-    const LIMIT = 9;
+  const [artists, setArtists] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(true);
+  const [totalArtists, setTotalArtists] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [selectedArtist, setSelectedArtist] = useState(null);
+  const [errorMsg, setErrorMsg] = useState('');
+  const abortRef = useRef(null);
+  const topRef = useRef(null);
+  const LIMIT = 9;
 
-    const load = useCallback(async (pg, append) => {
-        if (pg === 1) setLoading(true); else setLoadingMore(true);
-        const res = await fetch(`/api/analytics/revenue?view=artists&page=${pg}&limit=${LIMIT}`);
-        const d = await res.json();
-        const list = d.artists || [];
-        if (append) setArtists(prev => [...prev, ...list]); else setArtists(list);
-        setHasMore(list.length === LIMIT);
-        if (pg === 1) setLoading(false); else setLoadingMore(false);
-    }, []);
+  const load = useCallback(async (pg, append = false) => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    if (pg === 1 && !append) setLoading(true);
+    else setLoadingMore(true);
+    setErrorMsg('');
+    try {
+      const d = await requestJson(`/api/analytics/revenue?view=artists&page=${pg}&limit=${LIMIT}`, {
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted) return;
+      const list = d?.artists || [];
+      setTotalArtists(Number(d?.total) || list.length);
+      if (append) setArtists((prev) => [...prev, ...list]);
+      else setArtists(list);
+      setHasMore(list.length === LIMIT);
+    } catch (err) {
+      if (isAbortError(err)) return;
+      setErrorMsg(err?.userMessage || 'Unable to load artist revenue summary.');
+    } finally {
+      if (!controller.signal.aborted) {
+        setLoading(false);
+        setLoadingMore(false);
+      }
+    }
+  }, []);
 
-    useEffect(() => { load(1, false); }, [load]);
+  useEffect(() => {
+    load(1, false);
+    return () => abortRef.current?.abort();
+  }, [load]);
 
-    if (selectedArtist) return <ArtistDetail artist={selectedArtist} onBack={() => setSelectedArtist(null)} onSelectRelease={onSelectRelease} />;
-
-    if (loading) return <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 mt-4">{[...Array(6)].map((_, i) => <Skeleton key={i} className="h-44" />)}</div>;
-
+  if (selectedArtist) {
     return (
-        <div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-                {artists.map((a, i) => <ArtistCard key={a._id} artist={a} rank={i + 1} onClick={() => setSelectedArtist(a)} />)}
-            </div>
-            {hasMore && (
-                <div className="flex justify-center mt-6">
-                    <button onClick={() => { const next = page + 1; setPage(next); load(next, true); }} disabled={loadingMore}
-                        className="px-5 py-2 rounded-lg border border-gray-700 text-gray-300 hover:border-purple-600 hover:text-purple-300 text-sm flex items-center gap-2">
-                        {loadingMore && <Loader2 className="w-4 h-4 animate-spin" />} Load More Artists
-                    </button>
-                </div>
-            )}
-        </div>
+      <ArtistDetail
+        artist={selectedArtist}
+        onBack={() => setSelectedArtist(null)}
+        onSelectRelease={onSelectRelease}
+      />
     );
+  }
+
+  return (
+    <CorbelHandoff
+      loading={loading}
+      skeleton={
+        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {[...Array(6)].map((_, i) => (
+            <Skeleton key={i} className="h-44" />
+          ))}
+        </div>
+      }
+    >
+      <div ref={topRef} className="scroll-mt-24 space-y-5">
+        {errorMsg ? <InlineError message={errorMsg} onRetry={() => load(page, false)} /> : null}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {artists.map((a, i) => (
+            <ArtistCard
+              key={a._id}
+              artist={a}
+              rank={(page - 1) * LIMIT + i + 1}
+              onClick={() => setSelectedArtist(a)}
+            />
+          ))}
+        </div>
+        <GsapPagination
+          currentPage={page}
+          totalItems={totalArtists}
+          pageSize={LIMIT}
+          onPageChange={(nextPage) => {
+            setPage(nextPage);
+            load(nextPage, false);
+          }}
+          scrollTargetRef={topRef}
+          label="Revenue artists pagination"
+        />
+      </div>
+    </CorbelHandoff>
+  );
 }

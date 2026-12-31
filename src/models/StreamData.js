@@ -44,8 +44,10 @@ const StreamDataSchema = new mongoose.Schema({
   },
 });
 
-// Compound index for faster lookups
+// Compound indexes for faster lookups and latest-snapshot sorting
 StreamDataSchema.index({ releaseId: 1, date: 1 });
+StreamDataSchema.index({ releaseId: 1, date: -1 });
+StreamDataSchema.index({ date: -1, releaseId: 1 });
 StreamDataSchema.index({ landrTrackId: 1, date: 1 });
 
 export default mongoose.models.StreamData || mongoose.model('StreamData', StreamDataSchema); 

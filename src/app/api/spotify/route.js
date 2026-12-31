@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { requireAdminApi } from '@/lib/admin-auth';
 import { fetchArtistFromSpotify, fetchArtistTopTracks, fetchArtistAlbums } from '@/lib/api';
 import { connectToDatabase } from '@/lib/db';
 import Release from '@/models/Release';
@@ -6,6 +7,8 @@ import { SpotifyClient } from '@/lib/spotify-service';
 
 // Fetch artist data from Spotify with oEmbed/Deezer/uploaded-release fallback when Spotify returns 403
 export async function GET(request) {
+  const auth = await requireAdminApi(request);
+  if (!auth.ok) return auth.response;
   try {
     const { searchParams } = new URL(request.url);
     const artistId = searchParams.get('artistId') || '';

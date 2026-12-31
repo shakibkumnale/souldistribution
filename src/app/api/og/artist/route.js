@@ -21,7 +21,7 @@ export async function GET(request) {
       return new Response('Artist not found', { status: 404 });
     }
     
-    const profileImage = artist.profileImage || (artist.spotifyData?.images?.[0]?.url) || '/images/placeholder-artist.jpg';
+    const profileImage = artist.image || (artist.spotifyData?.images?.[0]?.url) || '/images/placeholder-artist.jpg';
     const name = artist.name;
     const genres = Array.isArray(artist.genres) && artist.genres.length > 0 
       ? artist.genres.join(', ') 
@@ -119,7 +119,7 @@ export async function GET(request) {
               color: '#a1a1aa',
             }}
           >
-            View artist profile on souldistribution.com
+            View artist profile on souldistribution.in
           </div>
         </div>
       ),

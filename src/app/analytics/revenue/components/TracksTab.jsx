@@ -1,94 +1,195 @@
 'use client';
-import { useState, useEffect, useCallback } from 'react';
-import { Loader2, Search } from 'lucide-react';
-import { formatCurrency, formatNumber, Skeleton, PlatformBadge, TrackRow } from './shared';
+
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { AnimatePresence } from 'motion/react';
+import { Loader2, Search, Disc3 } from 'lucide-react';
+import { CorbelAnimatedRow, CorbelHandoff } from '@/components/corbel/CorbelPrimitives';
+import { GsapPagination } from '@/components/corbel/GsapMotionKit';
+import { InlineError } from '@/components/ui/ErrorDisplay';
+import { requestJson } from '@/lib/http-client';
+import { isAbortError } from '@/lib/error-reporter';
+import {
+  formatCurrency,
+  formatNumber,
+  PlatformBadge,
+  Skeleton,
+} from './shared';
 
 export default function TracksTab({ onSelectTrack }) {
-    const [tracks, setTracks] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [loadingMore, setLoadingMore] = useState(false);
-    const [query, setQuery] = useState('');
-    const [debouncedQuery, setDebouncedQuery] = useState('');
-    const [page, setPage] = useState(1);
-    const [total, setTotal] = useState(0);
-    const LIMIT = 30;
+  const [tracks, setTracks] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [pageSize, setPageSize] = useState(25);
+  const abortRef = useRef(null);
+  const tableTopRef = useRef(null);
 
-    // Debounce search
-    useEffect(() => {
-        const t = setTimeout(() => { setDebouncedQuery(query); setPage(1); }, 350);
-        return () => clearTimeout(t);
-    }, [query]);
+  const load = useCallback(async (pg, q, append = false, sz = pageSize) => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    if (pg === 1 && !append) setLoading(true);
+    else setLoadingMore(true);
+    setErrorMsg('');
+    try {
+      const params = new URLSearchParams({ view: 'tracks', page: String(pg), limit: String(sz) });
+      if (q) params.set('q', q);
+      const d = await requestJson(`/api/analytics/revenue?${params}`, {
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted) return;
+      const list = d?.tracks || [];
+      setTotal(d?.total || 0);
+      if (append) setTracks((prev) => [...prev, ...list]);
+      else setTracks(list);
+    } catch (err) {
+      if (isAbortError(err)) return;
+      setErrorMsg(err?.userMessage || 'Unable to load tracks.');
+    } finally {
+      if (!controller.signal.aborted) {
+        setLoading(false);
+        setLoadingMore(false);
+      }
+    }
+  }, [pageSize]);
 
-    const load = useCallback(async (pg, append) => {
-        if (pg === 1) setLoading(true); else setLoadingMore(true);
-        const params = new URLSearchParams({ view: 'tracks', page: pg, limit: LIMIT });
-        if (debouncedQuery) params.set('q', debouncedQuery);
-        const res = await fetch(`/api/analytics/revenue?${params}`);
-        const d = await res.json();
-        const list = d.tracks || [];
-        setTotal(d.total || 0);
-        if (append) setTracks(prev => [...prev, ...list]); else setTracks(list);
-        if (pg === 1) setLoading(false); else setLoadingMore(false);
-    }, [debouncedQuery]);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setPage(1);
+      load(1, search, false, pageSize);
+    }, 280);
+    return () => {
+      clearTimeout(t);
+      abortRef.current?.abort();
+    };
+  }, [search, pageSize, load]);
 
-    useEffect(() => { load(1, false); }, [load]);
+  return (
+    <div className="space-y-4">
+      {errorMsg ? <InlineError message={errorMsg} onRetry={() => load(1, search, false)} /> : null}
+      <div className="relative max-w-md">
+        <Search className="cb-faint pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2" aria-hidden="true" />
+        <input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search tracks by title or ISRC..."
+          aria-label="Search tracks"
+          className="cb-input pl-10"
+        />
+      </div>
 
-    return (
-        <div>
-            {/* Search */}
-            <div className="relative mb-5">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
-                <input
-                    value={query}
-                    onChange={e => setQuery(e.target.value)}
-                    placeholder="Search tracks..."
-                    className="w-full pl-9 pr-4 py-2.5 bg-gray-900/60 border border-gray-800 rounded-xl text-gray-200 placeholder-gray-600 focus:outline-none focus:border-purple-600 text-sm"
-                />
+      <CorbelHandoff
+        loading={loading}
+        skeleton={
+          <div className="cb-pane overflow-hidden" aria-hidden="true">
+            <div className="flex items-center justify-between border-b border-[var(--cb-line)] px-5 py-3.5">
+              <div className="h-4 w-24 rounded-full bg-[var(--cb-well)] animate-pulse" />
+              <div className="h-5 w-16 rounded-full bg-[var(--cb-well)] animate-pulse" />
             </div>
-
-            {loading ? (
-                <div className="space-y-1">{[...Array(8)].map((_, i) => <Skeleton key={i} className="h-14" />)}</div>
-            ) : (
-                <div className="bg-gray-900/60 border border-gray-800 rounded-xl overflow-hidden">
-                    <div className="px-5 py-3 border-b border-gray-800 flex items-center justify-between">
-                        <h3 className="text-sm font-semibold text-gray-300">All Tracks</h3>
-                        <span className="text-xs text-gray-500">{total} total</span>
-                    </div>
-                    <table className="w-full text-sm">
-                        <thead>
-                            <tr className="border-b border-gray-800">
-                                <th className="px-4 py-2 text-gray-400 text-left w-8">#</th>
-                                <th className="px-4 py-2 text-gray-400 text-left">Track</th>
-                                <th className="px-4 py-2 text-gray-400 text-right">Earnings</th>
-                                <th className="px-4 py-2 text-gray-400 text-right hidden sm:table-cell">Streams</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {tracks.map((t, i) => (
-                                <TrackRow
-                                    key={t.isrc || i}
-                                    track={t}
-                                    rank={(page - 1) * LIMIT + i + 1}
-                                    onClick={() => onSelectTrack({ isrc: t.isrc, title: t.track || t.isrc })}
-                                />
-                            ))}
-                        </tbody>
-                    </table>
-
-                    {tracks.length < total && (
-                        <div className="flex justify-center p-4">
-                            <button
-                                onClick={() => { const next = page + 1; setPage(next); load(next, true); }}
-                                disabled={loadingMore}
-                                className="text-sm text-gray-400 hover:text-purple-300 flex items-center gap-2"
-                            >
-                                {loadingMore && <Loader2 className="w-4 h-4 animate-spin" />}
-                                Load More ({tracks.length}/{total})
-                            </button>
-                        </div>
-                    )}
+            <div className="divide-y divide-[var(--cb-line)]">
+              {[...Array(8)].map((_, i) => (
+                <div key={i} className="flex items-center gap-4 px-4 py-3 animate-pulse">
+                  <div className="h-4 w-5 rounded bg-[var(--cb-well)]" />
+                  <div className="h-9 w-9 rounded-lg bg-[var(--cb-well)] flex-none" />
+                  <div className="flex-1 space-y-1.5">
+                    <div className="h-3.5 w-40 rounded bg-[var(--cb-well)]" />
+                    <div className="h-3 w-24 rounded bg-[var(--cb-well)]" />
+                  </div>
+                  <div className="h-4 w-16 rounded bg-[var(--cb-well)]" />
                 </div>
-            )}
+              ))}
+            </div>
+          </div>
+        }
+      >
+        <div ref={tableTopRef} className="scroll-mt-24 space-y-4">
+        <div className="cb-pane overflow-hidden">
+          <div className="flex items-center justify-between border-b border-[var(--cb-line)] px-5 py-3.5">
+            <h3 className="text-sm font-semibold">All Tracks</h3>
+            <span className="cb-well cb-faint rounded-full px-2.5 py-0.5 text-xs font-semibold">
+              {total} total
+            </span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="cb-faint border-b border-[var(--cb-line)] text-left text-xs uppercase tracking-wider">
+                  <th className="w-10 px-4 py-3">#</th>
+                  <th className="px-4 py-3">Track</th>
+                  <th className="px-4 py-3 text-right">Earnings</th>
+                  <th className="hidden px-4 py-3 text-right sm:table-cell">Streams</th>
+                  <th className="hidden px-4 py-3 md:table-cell">Top Platforms</th>
+                </tr>
+              </thead>
+              <tbody>
+                <AnimatePresence initial={false}>
+                  {tracks.map((t, i) => (
+                    <CorbelAnimatedRow
+                      key={`${t.isrc || i}-${t.track}`}
+                      onClick={() => onSelectTrack({ isrc: t.isrc, title: t.track || t.isrc })}
+                      className="cb-row cursor-pointer border-b border-[var(--cb-line)] transition-colors"
+                    >
+                      <td className="cb-faint px-4 py-3 tabular-nums">{(page - 1) * pageSize + i + 1}</td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-3">
+                          {t.coverImage ? (
+                            <img
+                              src={t.coverImage}
+                              alt=""
+                              className="h-9 w-9 flex-shrink-0 rounded-lg object-cover border border-[var(--cb-line)]"
+                            />
+                          ) : (
+                            <div className="cb-well grid h-9 w-9 flex-shrink-0 place-items-center rounded-lg">
+                              <Disc3 className="cb-faint h-4 w-4" aria-hidden="true" />
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <p className="truncate font-semibold">{t.track || t.isrc || 'Unknown'}</p>
+                            {t.isrc ? <p className="cb-faint font-mono text-xs">{t.isrc}</p> : null}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-right font-semibold text-[var(--cb-primary-ink)]">
+                        {formatCurrency(t.netEarnings)}
+                      </td>
+                      <td className="cb-muted hidden px-4 py-3 text-right sm:table-cell">
+                        {formatNumber(t.quantity)}
+                      </td>
+                      <td className="hidden px-4 py-3 md:table-cell">
+                        <div className="flex flex-wrap gap-1">
+                          {t.stores?.slice(0, 3).map((s) => (
+                            <PlatformBadge key={s} store={s} />
+                          ))}
+                        </div>
+                      </td>
+                    </CorbelAnimatedRow>
+                  ))}
+                </AnimatePresence>
+              </tbody>
+            </table>
+          </div>
         </div>
-    );
+        <GsapPagination
+          currentPage={page}
+          totalItems={total}
+          pageSize={pageSize}
+          pageSizeOptions={[10, 25, 50]}
+          onPageSizeChange={(nextSize) => {
+            setPageSize(nextSize);
+            setPage(1);
+          }}
+          onPageChange={(nextPage) => {
+            setPage(nextPage);
+            load(nextPage, search, false, pageSize);
+          }}
+          scrollTargetRef={tableTopRef}
+          label="Revenue tracks pagination"
+        />
+        </div>
+      </CorbelHandoff>
+    </div>
+  );
 }

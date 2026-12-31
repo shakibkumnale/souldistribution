@@ -1,77 +1,75 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { hasAnalyticsConsent, setAnalyticsConsent } from '@/lib/analytics-consent';
+import { FADE, REDUCED_FADE, SPRING_SOFT } from '@/lib/motion';
 import dynamic from 'next/dynamic';
 
-// Dynamically import the AnalyticsScript component
-// This ensures it only loads on the client side
 const AnalyticsScript = dynamic(() => import('./AnalyticsScript'), {
   ssr: false,
 });
 
 export default function ConsentBanner() {
-  // Track whether banner should be shown
   const [showBanner, setShowBanner] = useState(false);
-  // Track consent status
   const [hasConsent, setHasConsent] = useState(false);
-  
+  const reduced = useReducedMotion();
+
   useEffect(() => {
-    // Only run on client-side
     if (typeof window !== 'undefined') {
-      // Check for existing consent
       const consentGiven = hasAnalyticsConsent();
       setHasConsent(consentGiven);
       setShowBanner(!consentGiven);
     }
   }, []);
-  
-  // Handle accept/decline actions
+
   const handleAccept = () => {
     setAnalyticsConsent(true);
     setHasConsent(true);
     setShowBanner(false);
   };
-  
+
   const handleDecline = () => {
     setAnalyticsConsent(false);
     setHasConsent(false);
     setShowBanner(false);
   };
-  
+
   return (
     <>
-      {/* Conditionally render analytics script based on consent */}
-      {hasConsent && <AnalyticsScript />}
-      
-      {/* Only show banner if needed */}
-      {showBanner && (
-        <div className="fixed bottom-0 left-0 right-0 bg-gray-900 text-white p-4 z-50">
-          <div className="container mx-auto max-w-6xl flex flex-col md:flex-row items-center justify-between gap-4">
-            <div className="flex-1">
-              <p className="text-sm">
-                We use cookies to improve your experience and analyze website traffic. 
-                By clicking "Accept", you consent to our website's use of cookies for analytics purposes.
-                You can learn more in our <a href="/privacy" className="underline">Privacy Policy</a>.
+      {hasConsent ? <AnalyticsScript /> : null}
+
+      <AnimatePresence>
+        {showBanner ? (
+          <motion.div
+            key="consent-banner"
+            initial={reduced ? { opacity: 0 } : { opacity: 0, y: 20, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={reduced ? { opacity: 0, transition: REDUCED_FADE } : { opacity: 0, y: 16, transition: FADE }}
+            transition={reduced ? REDUCED_FADE : SPRING_SOFT}
+            className="fixed bottom-4 left-4 right-4 z-50 mx-auto max-w-4xl"
+          >
+            <div className="cb-float flex flex-col items-start justify-between gap-4 rounded-[22px] p-4 sm:flex-row sm:items-center sm:px-5">
+              <p className="cb-muted flex-1 text-xs leading-relaxed sm:text-sm">
+                We use cookies to improve your experience and analyze traffic. By clicking &ldquo;Accept&rdquo;, you consent to analytics cookies. See our{' '}
+                <Link href="/privacy" className="font-semibold text-[var(--cb-text)] underline underline-offset-2">
+                  Privacy Policy
+                </Link>
+                .
               </p>
+              <div className="flex flex-none gap-2">
+                <button type="button" onClick={handleDecline} className="cb-btn cb-btn-sm">
+                  Decline
+                </button>
+                <button type="button" onClick={handleAccept} className="cb-btn cb-btn-ink cb-btn-sm">
+                  Accept
+                </button>
+              </div>
             </div>
-            <div className="flex gap-3">
-              <button
-                onClick={handleDecline}
-                className="px-4 py-2 text-sm bg-transparent border border-gray-500 rounded hover:bg-gray-800"
-              >
-                Decline
-              </button>
-              <button
-                onClick={handleAccept}
-                className="px-4 py-2 text-sm bg-blue-600 rounded hover:bg-blue-700"
-              >
-                Accept
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
     </>
   );
-} 
+}

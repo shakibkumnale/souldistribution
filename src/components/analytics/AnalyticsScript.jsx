@@ -1,19 +1,17 @@
 'use client';
 
-import { useEffect } from 'react';
 import Script from 'next/script';
 
 export default function AnalyticsScript({ measurementId = 'GA-MEASUREMENT-ID' }) {
   return (
     <>
-      {/* Use next/script with strategy="afterInteractive" - no onLoad prop */}
-      <Script 
+      <Script
         src={`https://www.googletagmanager.com/gtag/js?id=${measurementId}`}
-        strategy="afterInteractive"
+        strategy="lazyOnload"
       />
       <Script
         id="google-analytics"
-        strategy="afterInteractive"
+        strategy="lazyOnload"
         dangerouslySetInnerHTML={{
           __html: `
             window.dataLayer = window.dataLayer || [];
@@ -27,4 +25,4 @@ export default function AnalyticsScript({ measurementId = 'GA-MEASUREMENT-ID' })
       />
     </>
   );
-} 
+}

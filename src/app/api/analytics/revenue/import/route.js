@@ -1,6 +1,14 @@
 import { NextResponse } from 'next/server';
+import { requireAdminApi } from '@/lib/admin-auth';
 import { connectToDatabase } from '@/lib/db';
 import RevenueData from '@/models/RevenueData';
+import ReportUpload from '@/models/ReportUpload';
+import {
+  MAX_JSON_UPLOAD_BYTES,
+  computeBufferChecksum,
+  validateUploadFile,
+} from '@/lib/report-parsers';
+import { revalidateCatalogEvent } from '@/lib/revalidate';
 import mongoose from 'mongoose';
 
 export const runtime = 'nodejs';
@@ -12,18 +20,24 @@ export const maxDuration = 60;
  * and imports the documents, skipping those that already exist by _id.
  */
 export async function POST(request) {
+  const auth = await requireAdminApi(request);
+  if (!auth.ok) return auth.response;
     try {
         await connectToDatabase();
 
         const formData = await request.formData();
         const jsonFile = formData.get('file');
+        const validation = validateUploadFile(jsonFile, {
+            allowedExtensions: ['.json'],
+            maxBytes: MAX_JSON_UPLOAD_BYTES,
+        });
 
-        if (!jsonFile) {
-            return NextResponse.json({ error: 'No file provided' }, { status: 400 });
+        if (!validation.ok) {
+            return NextResponse.json({ error: validation.error }, { status: 400 });
         }
 
         const text = await jsonFile.text();
-        console.log(`[import] Parsing JSON, size: ${text.length} bytes`);
+        const checksumSha256 = computeBufferChecksum(text);
 
         let rawDocs;
         try {
@@ -93,6 +107,23 @@ export async function POST(request) {
         }
 
         console.log(`[import] Done: ${inserted} inserted, ${skipped} skipped, ${failed} failed`);
+
+        await ReportUpload.create({
+            filename: jsonFile.name || 'backup.json',
+            reportKind: 'json_backup',
+            sourceFormat: 'mongodb_extended_json',
+            checksumSha256,
+            byteSize: Buffer.byteLength(text, 'utf8'),
+            status: failed > 0 ? 'completed_with_warnings' : 'completed',
+            rowCount: rawDocs.length,
+            insertedCount: inserted,
+            skippedCount: skipped,
+            errorCount: failed,
+            uploadedBy: auth.admin?.username || 'admin',
+            completedAt: new Date(),
+        }).catch(() => {});
+
+        revalidateCatalogEvent('revenue-report.published', {});
 
         return NextResponse.json({
             success: true,

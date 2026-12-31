@@ -1,44 +1,25 @@
 # Soul Distribution - robots.txt
 # https://souldistribution.in
 
-# ─── Allow all major crawlers ───────────────────────────────────────────────
 User-agent: *
 Allow: /
-Allow: /analytics
-Allow: /analytics/revenue
-Allow: /releases
-Allow: /artists
-Allow: /services
-Allow: /about
-Allow: /contact
-Allow: /terms
-Allow: /privacy
-
-# Disallow admin, API & internal routes
-Disallow: /admin/
+Allow: /api/og/
 Disallow: /api/
 Disallow: /_next/
 Disallow: /static/
-Disallow: /login
-Disallow: /unauthorized
 
-# ─── Googlebot ──────────────────────────────────────────────────────────────
 User-agent: Googlebot
 Allow: /
-Allow: /analytics
-Allow: /analytics/revenue
-Disallow: /admin/
+Allow: /api/og/
 Disallow: /api/
-Crawl-delay: 2
+Disallow: /_next/
+Disallow: /static/
 
-# ─── Bingbot ────────────────────────────────────────────────────────────────
 User-agent: Bingbot
 Allow: /
-Allow: /analytics
-Allow: /analytics/revenue
-Disallow: /admin/
+Allow: /api/og/
 Disallow: /api/
-Crawl-delay: 5
+Disallow: /_next/
+Disallow: /static/
 
-# ─── Sitemap ─────────────────────────────────────────────────────────────────
 Sitemap: https://souldistribution.in/sitemap.xml

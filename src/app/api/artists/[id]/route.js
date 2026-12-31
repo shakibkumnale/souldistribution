@@ -1,13 +1,17 @@
 import { NextResponse } from 'next/server';
+import { getAdminSessionFromCookies, requireAdminApi } from '@/lib/admin-auth';
 import { connectToDatabase } from '@/lib/db';
 import Artist from '@/models/Artist';
-import { withDbCache, generateDbCacheKey, invalidateDbCacheByPattern } from '@/lib/db-cache';
+import { PUBLIC_ARTIST_SELECT } from '@/lib/cache-tags';
+import { revalidateCatalogEvent } from '@/lib/revalidate';
 
 // Cache individual artist data for 10 minutes
 export const revalidate = 600;
 
 // Delete artist
 export async function DELETE(request, { params }) {
+  const auth = await requireAdminApi(request);
+  if (!auth.ok) return auth.response;
   try {
     await connectToDatabase();
     const { id } = await params;
@@ -20,7 +24,10 @@ export async function DELETE(request, { params }) {
         { status: 404 }
       );
     }
-    invalidateDbCacheByPattern(/^artists:/);
+    revalidateCatalogEvent('artist.changed', {
+      id: artist._id.toString(),
+      slug: artist.slug,
+    });
     
     // Set no-cache headers for mutations
     const response = NextResponse.json({ success: true });
@@ -38,10 +45,13 @@ export async function DELETE(request, { params }) {
 
 // Update artist
 export async function PUT(request, { params }) {
+  const auth = await requireAdminApi(request);
+  if (!auth.ok) return auth.response;
   try {
     await connectToDatabase();
     const { id } = await params;
     const data = await request.json();
+    const previous = await Artist.findById(id).select('slug').lean();
     
     // Ensure each plan has a price if not already set
     if (data.plans) {
@@ -68,7 +78,11 @@ export async function PUT(request, { params }) {
         { status: 404 }
       );
     }
-    invalidateDbCacheByPattern(/^artists:/);
+    revalidateCatalogEvent('artist.changed', {
+      id: artist._id.toString(),
+      slug: artist.slug,
+      previousSlug: previous?.slug,
+    });
     
     // Set cache control headers to no-store for mutations
     const response = NextResponse.json(artist);
@@ -97,25 +111,21 @@ export async function PUT(request, { params }) {
   }
 }
 
-// Get artist by ID
+// Get artist by ID (public reads exclude plans/paymentHistory; admins receive full document)
 export async function GET(request, { params }) {
   try {
     await connectToDatabase();
+    const session = await getAdminSessionFromCookies().catch(() => ({ valid: false }));
+    const isAdmin = Boolean(session?.valid);
     const { id } = await params;
     const { searchParams } = new URL(request.url);
     const fresh = searchParams.get('fresh') === 'true';
 
-    let artist;
-    if (fresh) {
-      artist = await Artist.findById(id).lean();
-    } else {
-      const cacheKey = generateDbCacheKey('artists', { _id: id });
-      artist = await withDbCache(
-        cacheKey,
-        () => Artist.findById(id),
-        { ttl: 10 * 60 * 1000 }
-      );
+    const query = Artist.findById(id);
+    if (!isAdmin) {
+      query.select(PUBLIC_ARTIST_SELECT);
     }
+    const artist = await query.lean();
     
     if (!artist) {
       return NextResponse.json(
@@ -124,11 +134,10 @@ export async function GET(request, { params }) {
       );
     }
     
-    // Create response with cache headers
     const response = NextResponse.json(artist);
     response.headers.set(
       'Cache-Control',
-      fresh ? 'no-store, max-age=0' : 'public, s-maxage=600, stale-while-revalidate=1200'
+      isAdmin || fresh ? 'no-store, max-age=0' : 'public, s-maxage=600, stale-while-revalidate=1200'
     );
     
     return response;

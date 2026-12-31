@@ -148,7 +148,7 @@ export default function AnalyticsPage() {
           </p>
         </div>
         <Link href="/analytics">
-          <Button variant="outline" size="sm" className="border-gray-700 text-gray-300 hover:border-purple-600">
+          <Button variant="outline" size="sm">
             <BarChart3 className="h-4 w-4 mr-2" />
             View Dashboard
           </Button>
@@ -157,13 +157,13 @@ export default function AnalyticsPage() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Upload Card */}
-        <Card className="dark:bg-gray-900 border-gray-800">
+        <Card className="cb-pane border-0">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <TrendingUp className="h-5 w-5 text-purple-500" />
+              <TrendingUp className="h-5 w-5 text-[var(--cb-primary-ink)]" />
               Upload Trends Report (All-Time Streams)
             </CardTitle>
-            <CardDescription>
+            <CardDescription className="cb-muted">
               Upload <strong>LANDR_TrendsBreakdown_*.csv</strong>. Existing records for the same date are updated; matching releases without a LANDR Track ID are automatically linked.
             </CardDescription>
           </CardHeader>
@@ -177,9 +177,9 @@ export default function AnalyticsPage() {
               )}
 
               <div
-                className={`border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors ${isDragging
-                  ? 'border-purple-500 bg-purple-900/20'
-                  : 'border-gray-700 hover:border-purple-600'
+                className={`border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition-colors ${isDragging
+                  ? 'border-[var(--cb-primary)] bg-[var(--cb-primary-soft)]'
+                  : 'border-[var(--cb-line-2)] hover:border-[var(--cb-primary)]'
                   }`}
                 onDragOver={handleDragOver}
                 onDragLeave={handleDragLeave}
@@ -195,17 +195,17 @@ export default function AnalyticsPage() {
                 />
                 {file ? (
                   <div className="flex flex-col items-center gap-1">
-                    <FileText className="h-8 w-8 text-purple-400" />
-                    <p className="font-medium text-gray-200 text-sm">{file.name}</p>
-                    <p className="text-xs text-gray-500">{(file.size / 1024).toFixed(1)} KB</p>
+                    <FileText className="h-8 w-8 text-[var(--cb-primary-ink)]" />
+                    <p className="font-medium text-sm">{file.name}</p>
+                    <p className="text-xs cb-faint">{(file.size / 1024).toFixed(1)} KB</p>
                   </div>
                 ) : (
                   <div className="flex flex-col items-center gap-1">
-                    <Upload className="h-8 w-8 text-gray-500" />
-                    <p className="text-sm text-gray-400">
-                      Drop .csv file or <span className="text-purple-400">browse</span>
+                    <Upload className="h-8 w-8 cb-faint" />
+                    <p className="text-sm cb-muted">
+                      Drop .csv file or <span className="font-semibold text-[var(--cb-primary-ink)]">browse</span>
                     </p>
-                    <p className="text-xs text-gray-600 mt-1">
+                    <p className="text-xs cb-faint mt-1">
                       e.g. LANDR_TrendsBreakdown_YYYYMMDD.csv
                     </p>
                   </div>
@@ -214,7 +214,7 @@ export default function AnalyticsPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <Label htmlFor="reportDate" className="text-xs text-gray-400">Report Date (optional override)</Label>
+                  <Label htmlFor="reportDate" className="text-xs cb-muted">Report Date (optional override)</Label>
                   <Input
                     id="reportDate"
                     type="date"
@@ -223,45 +223,45 @@ export default function AnalyticsPage() {
                     className="mt-1"
                   />
                 </div>
-                <div className="flex items-center justify-between p-2.5 rounded-lg bg-gray-800/40 border border-gray-800">
+                <div className="flex items-center justify-between p-2.5 rounded-2xl cb-well border border-[var(--cb-line)]">
                   <Label htmlFor="trendsSyncSpotify" className="text-xs">Auto-create via Spotify</Label>
                   <Switch id="trendsSyncSpotify" checked={syncSpotify} onCheckedChange={setSyncSpotify} />
                 </div>
               </div>
 
-              <Button
+              <button
                 type="submit"
-                className="w-full bg-purple-600 hover:bg-purple-700"
+                className="cb-btn cb-btn-ink w-full disabled:opacity-50"
                 disabled={isUploading || !file}
               >
                 {isUploading
                   ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Processing...</>
                   : <><Upload className="mr-2 h-4 w-4" />Upload &amp; Sync Stream Report</>}
-              </Button>
+              </button>
 
               {uploadResult && (
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
-                  <div className="flex flex-col items-center p-2 rounded-lg bg-green-900/30 border border-green-800">
-                    <CheckCircle2 className="h-4 w-4 text-green-400 mb-1" />
-                    <span className="text-lg font-bold text-green-400">{uploadResult.inserted ?? 0}</span>
-                    <span className="text-xs text-green-500">Inserted</span>
+                  <div className="cb-tile cb-mint flex flex-col items-center p-2.5">
+                    <CheckCircle2 className="h-4 w-4 mb-1" />
+                    <span className="text-lg font-bold">{uploadResult.inserted ?? 0}</span>
+                    <span className="text-xs cb-muted">Inserted</span>
                   </div>
-                  <div className="flex flex-col items-center p-2 rounded-lg bg-blue-900/30 border border-blue-800">
-                    <RefreshCw className="h-4 w-4 text-blue-400 mb-1" />
-                    <span className="text-lg font-bold text-blue-400">{uploadResult.updated ?? 0}</span>
-                    <span className="text-xs text-blue-500">Updated</span>
+                  <div className="cb-tile cb-sky flex flex-col items-center p-2.5">
+                    <RefreshCw className="h-4 w-4 mb-1" />
+                    <span className="text-lg font-bold">{uploadResult.updated ?? 0}</span>
+                    <span className="text-xs cb-muted">Updated</span>
                   </div>
-                  <div className="flex flex-col items-center p-2 rounded-lg bg-purple-900/30 border border-purple-800">
-                    <TrendingUp className="h-4 w-4 text-purple-400 mb-1" />
-                    <span className="text-lg font-bold text-purple-400">
+                  <div className="cb-tile cb-lemon flex flex-col items-center p-2.5">
+                    <TrendingUp className="h-4 w-4 mb-1" />
+                    <span className="text-lg font-bold">
                       {(uploadResult.releasesCreated || 0) + (uploadResult.releasesBackfilledLandrId || 0)}
                     </span>
-                    <span className="text-xs text-purple-400">Linked/Created</span>
+                    <span className="text-xs cb-muted">Linked/Created</span>
                   </div>
-                  <div className="flex flex-col items-center p-2 rounded-lg bg-yellow-900/30 border border-yellow-800">
-                    <Clock className="h-4 w-4 text-yellow-400 mb-1" />
-                    <span className="text-lg font-bold text-yellow-400">{uploadResult.pendingQueued ?? 0}</span>
-                    <span className="text-xs text-yellow-500">Pending</span>
+                  <div className="cb-tile cb-coral flex flex-col items-center p-2.5">
+                    <Clock className="h-4 w-4 mb-1" />
+                    <span className="text-lg font-bold">{uploadResult.pendingQueued ?? 0}</span>
+                    <span className="text-xs cb-muted">Pending</span>
                   </div>
                 </div>
               )}
@@ -270,24 +270,24 @@ export default function AnalyticsPage() {
         </Card>
 
         {/* Database Management Card */}
-        <Card className="dark:bg-gray-900 border-gray-800">
+        <Card className="cb-pane border-0">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Database className="h-5 w-5 text-blue-500" />
+              <Database className="h-5 w-5 text-[var(--cb-primary-ink)]" />
               Stream Data Records
             </CardTitle>
-            <CardDescription>
+            <CardDescription className="cb-muted">
               View and manage all stream data records stored in the database.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
-            <div className="flex items-center justify-between p-4 rounded-lg bg-gray-800/50 border border-gray-700">
+            <div className="flex items-center justify-between p-4 rounded-2xl cb-well border border-[var(--cb-line)]">
               <div>
-                <p className="text-sm text-gray-400">Total records</p>
+                <p className="text-sm cb-muted">Total records</p>
                 {isLoadingCount ? (
-                  <Loader2 className="h-5 w-5 animate-spin text-gray-400 mt-1" />
+                  <Loader2 className="h-5 w-5 animate-spin cb-faint mt-1" />
                 ) : (
-                  <p className="text-3xl font-bold text-white">
+                  <p className="text-3xl font-bold">
                     {recordCount?.toLocaleString() ?? '—'}
                   </p>
                 )}
@@ -297,22 +297,22 @@ export default function AnalyticsPage() {
                 size="sm"
                 onClick={fetchCount}
                 disabled={isLoadingCount}
-                className="text-gray-400 hover:text-white"
+                className="cb-muted hover:text-[var(--cb-text)]"
               >
                 <RefreshCw className={`h-4 w-4 ${isLoadingCount ? 'animate-spin' : ''}`} />
               </Button>
             </div>
 
             <div className="space-y-2">
-              <p className="text-sm text-gray-400">
-                Tip: Upload your <strong className="text-purple-400">Royalties Detailed Report</strong> first when adding many new tracks — it includes ISRCs &amp; UPCs so Spotify resolves 100% accurately, then the Trends report auto-links every track.
+              <p className="text-sm cb-muted">
+                Tip: Upload your <strong className="text-[var(--cb-primary-ink)]">Royalties Detailed Report</strong> first when adding many new tracks — it includes ISRCs &amp; UPCs so Spotify resolves 100% accurately, then the Trends report auto-links every track.
               </p>
             </div>
 
             <div className="space-y-2">
-              <p className="text-sm text-gray-400">
-                Permanently remove <strong className="text-white">all</strong> stream records from the database.
-                This action is <span className="text-red-400 font-semibold">irreversible</span>.
+              <p className="text-sm cb-muted">
+                Permanently remove <strong className="text-[var(--cb-text)]">all</strong> stream records from the database.
+                This action is <span className="text-[var(--cb-down)] font-semibold">irreversible</span>.
               </p>
               <Button
                 variant="destructive"
@@ -326,9 +326,9 @@ export default function AnalyticsPage() {
               </Button>
             </div>
 
-            <div className="text-xs text-gray-600 border-t border-gray-800 pt-3">
+            <div className="text-xs cb-faint border-t border-[var(--cb-line)] pt-3">
               <p>CSV format expected:</p>
-              <p className="mt-1 font-mono text-gray-500 text-[11px]">
+              <p className="mt-1 font-mono text-[11px]">
                 Name, Id, # Streams, Streams %, # Streams change, Streams change %, # Downloads, ...
               </p>
             </div>

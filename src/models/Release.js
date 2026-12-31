@@ -95,5 +95,11 @@ ReleaseSchema.pre('save', function(next) {
   next();
 });
 
+// Compound & sort indexes to eliminate COLLSCAN+SORT on catalog and artist profile queries
+ReleaseSchema.index({ releaseDate: -1 });
+ReleaseSchema.index({ artists: 1, releaseDate: -1 });
+ReleaseSchema.index({ type: 1, releaseDate: -1 });
+ReleaseSchema.index({ popularity: -1 });
+
 export default mongoose.models.Release || mongoose.model('Release', ReleaseSchema);
 

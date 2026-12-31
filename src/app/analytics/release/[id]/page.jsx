@@ -1,114 +1,67 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend, PieChart, Pie, Cell } from 'recharts';
-import { Play, Music, ArrowLeft, AlertCircle, Loader2, TrendingUp } from 'lucide-react';
+import {
+  ArrowLeft,
+  Loader2,
+  AlertCircle,
+  Music,
+  Play,
+  TrendingUp,
+} from 'lucide-react';
 import Link from 'next/link';
+import { useParams } from 'next/navigation';
+import {
+  CorbelKpiTile,
+  formatCompactNumber,
+  formatInt,
+} from '@/components/corbel/CorbelPrimitives';
+import { CorbelBarChart, CorbelDonut } from '@/components/corbel/CorbelCharts';
 
-// Helper function to format large numbers
-function formatNumber(num) {
-  if (!num) return '0';
-  if (num >= 1000000) {
-    return (num / 1000000).toFixed(1) + 'M';
-  }
-  if (num >= 1000) {
-    return (num / 1000).toFixed(1) + 'K';
-  }
-  return num.toString();
-}
-
-// Format date for charts
-function formatDate(dateString) {
-  const date = new Date(dateString);
-  return `${date.getMonth() + 1}/${date.getDate()}`;
-}
-
-// Random colors for pie chart
-const COLORS = ['#8b5cf6', '#6366f1', '#3b82f6', '#0ea5e9', '#06b6d4', '#14b8a6'];
-
-// Responsive pie chart sizing
-const useResponsiveRadius = () => {
-  const [radius, setRadius] = useState({ inner: 60, outer: 90 });
-
-  useEffect(() => {
-    const handleResize = () => {
-      if (window.innerWidth < 640) {
-        setRadius({ inner: 40, outer: 65 }); // Small screens
-      } else if (window.innerWidth < 1024) {
-        setRadius({ inner: 50, outer: 80 }); // Medium screens
-      } else {
-        setRadius({ inner: 60, outer: 90 }); // Large screens
-      }
-    };
-
-    // Initial calculation
-    handleResize();
-
-    // Add event listener
-    window.addEventListener('resize', handleResize);
-    
-    // Cleanup
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
-
-  return radius;
-};
-
-export default function ReleaseAnalyticsPage({ params }) {
-  const { id } = params;
+export default function ReleaseAnalyticsPage() {
+  const { id } = useParams();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [release, setRelease] = useState(null);
   const [analytics, setAnalytics] = useState(null);
-  const pieRadius = useResponsiveRadius();
 
   useEffect(() => {
-    const fetchReleaseAnalytics = async () => {
+    const fetchData = async () => {
       try {
         setLoading(true);
         setError('');
-        
         const response = await fetch(`/api/analytics/release/${id}`);
-        
         if (!response.ok) {
-          throw new Error('Failed to fetch release analytics');
+          throw new Error(`Failed to fetch release analytics (${response.status})`);
         }
-        
         const data = await response.json();
         setRelease(data.release);
         setAnalytics(data.analytics);
       } catch (err) {
-        console.error('Error fetching release analytics:', err);
+        console.error('Error loading release analytics:', err);
         setError(err.message || 'An error occurred while fetching data');
       } finally {
         setLoading(false);
       }
     };
-    
-    if (id) {
-      fetchReleaseAnalytics();
-    }
+
+    if (id) fetchData();
   }, [id]);
 
-  // Prepare chart data
-  const streamHistoryData = analytics?.streamHistory?.map(item => ({
-    date: formatDate(item.date),
-    streams: item.streams,
-    downloads: item.downloads,
-    fullDate: new Date(item.date).toLocaleDateString(),
-  })) || [];
+  const streamHistoryItems =
+    analytics?.streamHistory?.map((item) => ({
+      label: new Date(item.date).toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+      }),
+      value: item.streams || 0,
+      secondaryValue: item.downloads || 0,
+    })) || [];
 
-  // Get overall growth percentage
   const calculateGrowth = () => {
     if (!analytics?.streamHistory || analytics.streamHistory.length < 2) return 0;
-    
     const firstDay = analytics.streamHistory[0]?.streams || 0;
     const lastDay = analytics.streamHistory[analytics.streamHistory.length - 1]?.streams || 0;
-    
     if (firstDay === 0) return 100;
     return Math.round(((lastDay - firstDay) / firstDay) * 100);
   };
@@ -116,282 +69,266 @@ export default function ReleaseAnalyticsPage({ params }) {
   const growthPercentage = calculateGrowth();
 
   return (
-    <div className="container mx-auto max-w-7xl p-4 md:p-6 bg-gray-950 text-gray-100 min-h-screen">
-      <header className="mb-8">
-        <div className="flex items-center mb-4">
-          <Button asChild variant="outline" className="mr-4 bg-gray-900 border-gray-700 hover:bg-gray-800">
-            <Link href="/analytics">
-              <ArrowLeft className="h-4 w-4 mr-2" />
-              Back to Analytics
+    <div className="min-h-screen px-4 pb-16 pt-28 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl space-y-6">
+        <header className="space-y-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <Link href="/analytics" className="cb-btn cb-btn-sm">
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              <span>Back to Analytics</span>
             </Link>
-          </Button>
-        </div>
-        
+            {release?.slug ? (
+              <Link href={`/releases/${release.slug}`} className="cb-btn cb-btn-ink cb-btn-sm">
+                <span>View Release Page</span>
+              </Link>
+            ) : null}
+          </div>
+
+          {loading ? (
+            <div className="cb-well h-10 w-64 animate-pulse rounded-2xl" />
+          ) : (
+            <div className="cb-pane flex flex-wrap items-center gap-5 p-6">
+              {release?.coverImage ? (
+                <img
+                  src={release.coverImage}
+                  alt={release.title}
+                  className="h-20 w-20 rounded-2xl border border-[var(--cb-line)] object-cover"
+                />
+              ) : null}
+              <div className="min-w-0 flex-1">
+                <h1 className="break-words text-2xl font-bold tracking-[-0.02em] sm:text-3xl">
+                  {release?.title || 'Release Analytics'}
+                </h1>
+                {release ? (
+                  <div className="cb-muted mt-1.5 flex flex-wrap items-center gap-2 text-sm">
+                    <Music className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
+                    <span>
+                      {release.artists?.map((a, index) => (
+                        <span key={a._id}>
+                          <Link
+                            href={`/analytics?artist=${a._id}`}
+                            className="font-medium underline decoration-[var(--cb-line-2)] underline-offset-4 hover:text-[var(--cb-text)]"
+                          >
+                            {a.name}
+                          </Link>
+                          {index < release.artists.length - 1 ? ', ' : ''}
+                        </span>
+                      ))}
+                    </span>
+                    <span className="rounded-full bg-[var(--cb-primary-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--cb-primary-ink)]">
+                      {release.type}
+                    </span>
+                  </div>
+                ) : null}
+              </div>
+            </div>
+          )}
+        </header>
+
+        {error ? (
+          <div className="cb-pane flex items-center gap-3 border border-[var(--cb-down)] p-4 text-sm text-[var(--cb-down)]">
+            <AlertCircle className="h-4 w-4 flex-none" aria-hidden="true" />
+            <span>{error}</span>
+          </div>
+        ) : null}
+
         {loading ? (
-          <div className="h-8 w-64 bg-gray-800 animate-pulse rounded"></div>
-        ) : (
-          <h1 className="text-3xl md:text-4xl font-bold mb-2 text-purple-400 break-words">
-            {release?.title || 'Release Analytics'}
-          </h1>
-        )}
-        
-        {release && (
-          <div className="flex flex-wrap items-center text-gray-400">
-            <Music className="h-4 w-4 mr-1 flex-shrink-0" />
-            <span className="mr-2">
-              {release.artists.map((a, index) => (
-                <span key={a._id}>
-                  <Link 
-                    href={`/analytics?artist=${a._id}`} 
-                    className="hover:text-purple-400 underline-offset-2 hover:underline"
-                  >
-                    {a.name}
-                  </Link>
-                  {index < release.artists.length - 1 && <span className="mx-0.5">,</span>}
-                </span>
-              ))}
+          <div className="flex h-64 items-center justify-center">
+            <Loader2 className="h-8 w-8 animate-spin text-[var(--cb-primary)]" />
+            <span className="cb-muted ml-3 text-base font-medium">
+              Loading release analytics...
             </span>
-            <Badge variant="outline" className="bg-gray-800 text-purple-300 border-purple-800 mt-1 sm:mt-0">
-              {release.type}
-            </Badge>
           </div>
-        )}
-      </header>
-      
-      {error && (
-        <Alert variant="destructive" className="mb-6 bg-red-900 border-red-700">
-          <AlertCircle className="h-4 w-4" />
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
-      
-      {loading ? (
-        <div className="flex items-center justify-center h-64">
-          <Loader2 className="h-8 w-8 animate-spin text-purple-500" />
-          <span className="ml-2 text-lg">Loading release analytics...</span>
-        </div>
-      ) : (
-        <>
-          {/* Stats Summary */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6 mb-8">
-            <Card className="bg-gray-900 border-gray-800">
-              <CardHeader className="pb-2">
-                <CardTitle className="text-gray-300 text-lg">Total Streams</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="flex items-center">
-                  <Play className="h-8 w-8 text-purple-400 mr-3" />
-                  <div>
-                    <div className="text-3xl font-bold text-white">{formatNumber(analytics?.totalStreams)}</div>
-                    <p className="text-gray-400 text-sm">Lifetime plays</p>
+        ) : (
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <CorbelKpiTile
+                tone="sky"
+                label="Total Streams"
+                value={analytics?.totalStreams || 0}
+                format={formatCompactNumber}
+                subLabel="lifetime plays"
+              />
+              <CorbelKpiTile
+                tone="mint"
+                label="Downloads"
+                value={analytics?.totalDownloads || 0}
+                format={formatCompactNumber}
+                subLabel="total downloads"
+              />
+              <CorbelKpiTile
+                tone="lemon"
+                label="Growth"
+                value={growthPercentage}
+                format={(n) => `${n >= 0 ? '+' : ''}${Math.round(n)}%`}
+                subLabel="overall report trend"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+              <div className="cb-pane p-5 lg:col-span-7">
+                {streamHistoryItems.length > 0 ? (
+                  <CorbelBarChart
+                    title="Stream History"
+                    subtitle="Stream count progression over time"
+                    items={streamHistoryItems}
+                    valueLabel="Streams"
+                    secondaryLabel="Downloads"
+                    formatValue={formatCompactNumber}
+                    formatSecondary={formatCompactNumber}
+                    formatAxis={formatCompactNumber}
+                  />
+                ) : (
+                  <div className="flex h-64 items-center justify-center cb-faint text-sm">
+                    No historical stream data available
                   </div>
-                </div>
-              </CardContent>
-            </Card>
-            
-            <Card className="bg-gray-900 border-gray-800">
-              <CardHeader className="pb-2">
-                <CardTitle className="text-gray-300 text-lg">Downloads</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="flex items-center">
-                  <Music className="h-8 w-8 text-purple-400 mr-3" />
-                  <div>
-                    <div className="text-3xl font-bold text-white">{formatNumber(analytics?.totalDownloads)}</div>
-                    <p className="text-gray-400 text-sm">Total downloads</p>
+                )}
+              </div>
+
+              <div className="cb-pane p-5 lg:col-span-5">
+                {analytics?.totalStreams > 0 || analytics?.totalDownloads > 0 ? (
+                  <CorbelDonut
+                    title="Streams vs Downloads"
+                    totalLabel="combined activity"
+                    parts={[
+                      {
+                        label: 'Streams',
+                        value: analytics?.totalStreams || 0,
+                        color: 'var(--cb-c1)',
+                      },
+                      {
+                        label: 'Downloads',
+                        value: analytics?.totalDownloads || 0,
+                        color: 'var(--cb-c3)',
+                      },
+                    ]}
+                    totalValue={(analytics?.totalStreams || 0) + (analytics?.totalDownloads || 0)}
+                    formatTotal={formatCompactNumber}
+                    formatPart={formatInt}
+                  />
+                ) : (
+                  <div className="flex h-64 items-center justify-center cb-faint text-sm">
+                    No distribution data available
                   </div>
-                </div>
-              </CardContent>
-            </Card>
-            
-            <Card className="bg-gray-900 border-gray-800">
-              <CardHeader className="pb-2">
-                <CardTitle className="text-gray-300 text-lg">Growth</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="flex items-center">
-                  <TrendingUp className={`h-8 w-8 mr-3 ${growthPercentage >= 0 ? 'text-green-400' : 'text-red-400'}`} />
-                  <div>
-                    <div className="text-3xl font-bold text-white">
-                      {growthPercentage >= 0 ? '+' : ''}{growthPercentage}%
-                    </div>
-                    <p className="text-gray-400 text-sm">Overall trend</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-          
-          {/* Charts */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
-            <Card className="bg-gray-900 border-gray-800">
-              <CardHeader>
-                <CardTitle className="text-white">Stream History</CardTitle>
-                <CardDescription className="text-gray-400">
-                  Stream count over time
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="h-80">
-                  {streamHistoryData.length > 0 ? (
-                    <ResponsiveContainer width="100%" height="100%">
-                      <AreaChart data={streamHistoryData} margin={{ left: 0, right: 20 }}>
-                        <defs>
-                          <linearGradient id="colorStreams" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.8}/>
-                            <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0.1}/>
-                          </linearGradient>
-                        </defs>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#444" />
-                        <XAxis dataKey="date" tick={{ fill: '#ccc' }} />
-                        <YAxis tick={{ fill: '#ccc' }} />
-                        <Tooltip 
-                          contentStyle={{ backgroundColor: '#333', border: 'none' }}
-                          itemStyle={{ color: '#fff' }}
-                          labelStyle={{ color: '#fff' }}
-                          formatter={(value, name) => [formatNumber(value), name === 'streams' ? 'Streams' : 'Downloads']}
-                          labelFormatter={(label, data) => data[0]?.payload?.fullDate || label}
-                        />
-                        <Area 
-                          type="monotone" 
-                          dataKey="streams" 
-                          stroke="#8b5cf6" 
-                          fillOpacity={1}
-                          fill="url(#colorStreams)" 
-                        />
-                      </AreaChart>
-                    </ResponsiveContainer>
-                  ) : (
-                    <div className="flex items-center justify-center h-full text-gray-500">
-                      <p>No historical stream data available</p>
-                    </div>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-            
-            <Card className="bg-gray-900 border-gray-800">
-              <CardHeader>
-                <CardTitle className="text-white">Stream vs Download Distribution</CardTitle>
-                <CardDescription className="text-gray-400">
-                  Comparison between streams and downloads
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="h-60 sm:h-72 md:h-80">
-                  {(analytics?.totalStreams > 0 || analytics?.totalDownloads > 0) ? (
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
-                        <Pie
-                          data={[
-                            { name: 'Streams', value: analytics?.totalStreams || 0 },
-                            { name: 'Downloads', value: analytics?.totalDownloads || 0 }
-                          ]}
-                          cx="50%"
-                          cy="50%"
-                          innerRadius={pieRadius.inner}
-                          outerRadius={pieRadius.outer}
-                          paddingAngle={5}
-                          dataKey="value"
-                          label={({ name, percent }) => `${name}: ${(percent * 100).toFixed(0)}%`}
-                          labelLine={false}
-                        >
-                          {[0, 1].map((entry, index) => (
-                            <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                          ))}
-                        </Pie>
-                        <Tooltip 
-                          contentStyle={{ backgroundColor: '#333', border: 'none' }}
-                          itemStyle={{ color: '#fff' }}
-                          formatter={(value) => formatNumber(value)}
-                        />
-                      </PieChart>
-                    </ResponsiveContainer>
-                  ) : (
-                    <div className="flex items-center justify-center h-full text-gray-500">
-                      <p>No distribution data available</p>
-                    </div>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-          
-          {/* Latest Data Details */}
-          <Card className="bg-gray-900 border-gray-800 mb-8">
-            <CardHeader>
-              <CardTitle className="text-white">Latest Report Data</CardTitle>
-              <CardDescription className="text-gray-400">
-                {analytics?.latestData ? `From ${new Date(analytics.latestData.date).toLocaleDateString()}` : 'No data available'}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
+                )}
+              </div>
+            </div>
+
+            <div className="cb-pane p-6">
+              <div className="mb-4">
+                <h2 className="text-lg font-semibold">Latest Report Data</h2>
+                <p className="cb-faint text-xs">
+                  {analytics?.latestData
+                    ? `From ${new Date(analytics.latestData.date).toLocaleDateString()}`
+                    : 'No report snapshot available'}
+                </p>
+              </div>
+
               {analytics?.latestData ? (
-                <div className="space-y-6">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div className="space-y-4">
-                      <h3 className="text-lg font-medium text-white">Streaming Stats</h3>
-                      <div className="bg-gray-800 p-4 rounded-lg space-y-2">
-                        <div className="flex justify-between flex-wrap">
-                          <span className="text-gray-400">Current Streams:</span>
-                          <span className="text-white font-medium">{formatNumber(analytics.latestData.streams.count)}</span>
-                        </div>
-                        <div className="flex justify-between flex-wrap">
-                          <span className="text-gray-400">Percentage:</span>
-                          <span className="text-white font-medium">{analytics.latestData.streams.percentage}%</span>
-                        </div>
-                        <div className="flex justify-between flex-wrap">
-                          <span className="text-gray-400">Recent Change:</span>
-                          <span className={`font-medium ${analytics.latestData.streams.change >= 0 ? 'text-green-400' : 'text-red-400'}`}>
-                            {analytics.latestData.streams.change >= 0 ? '+' : ''}{formatNumber(analytics.latestData.streams.change)}
-                          </span>
-                        </div>
-                        <div className="flex justify-between flex-wrap">
-                          <span className="text-gray-400">Change Percentage:</span>
-                          <span className={`font-medium ${analytics.latestData.streams.changePercentage >= 0 ? 'text-green-400' : 'text-red-400'}`}>
-                            {analytics.latestData.streams.changePercentage >= 0 ? '+' : ''}{analytics.latestData.streams.changePercentage}%
-                          </span>
-                        </div>
+                <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                  <div className="cb-well rounded-2xl p-5 space-y-3">
+                    <h3 className="flex items-center gap-2 text-sm font-semibold">
+                      <Play className="h-4 w-4 text-[var(--cb-primary-ink)]" aria-hidden="true" />
+                      <span>Streaming Stats</span>
+                    </h3>
+                    <div className="space-y-2 text-sm">
+                      <div className="flex justify-between">
+                        <span className="cb-faint">Current Streams</span>
+                        <span className="font-semibold">
+                          {formatCompactNumber(analytics.latestData.streams.count)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="cb-faint">Catalog Share</span>
+                        <span className="font-semibold">
+                          {analytics.latestData.streams.percentage}%
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="cb-faint">Recent Change</span>
+                        <span
+                          className={`font-semibold ${
+                            analytics.latestData.streams.change >= 0
+                              ? 'text-[var(--cb-up)]'
+                              : 'text-[var(--cb-down)]'
+                          }`}
+                        >
+                          {analytics.latestData.streams.change >= 0 ? '+' : ''}
+                          {formatCompactNumber(analytics.latestData.streams.change)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="cb-faint">Change Percentage</span>
+                        <span
+                          className={`font-semibold ${
+                            analytics.latestData.streams.changePercentage >= 0
+                              ? 'text-[var(--cb-up)]'
+                              : 'text-[var(--cb-down)]'
+                          }`}
+                        >
+                          {analytics.latestData.streams.changePercentage >= 0 ? '+' : ''}
+                          {analytics.latestData.streams.changePercentage}%
+                        </span>
                       </div>
                     </div>
-                    
-                    <div className="space-y-4">
-                      <h3 className="text-lg font-medium text-white">Download Stats</h3>
-                      <div className="bg-gray-800 p-4 rounded-lg space-y-2">
-                        <div className="flex justify-between flex-wrap">
-                          <span className="text-gray-400">Current Downloads:</span>
-                          <span className="text-white font-medium">{formatNumber(analytics.latestData.downloads.count)}</span>
-                        </div>
-                        <div className="flex justify-between flex-wrap">
-                          <span className="text-gray-400">Percentage:</span>
-                          <span className="text-white font-medium">{analytics.latestData.downloads.percentage}%</span>
-                        </div>
-                        <div className="flex justify-between flex-wrap">
-                          <span className="text-gray-400">Recent Change:</span>
-                          <span className={`font-medium ${analytics.latestData.downloads.change >= 0 ? 'text-green-400' : 'text-red-400'}`}>
-                            {analytics.latestData.downloads.change >= 0 ? '+' : ''}{formatNumber(analytics.latestData.downloads.change)}
-                          </span>
-                        </div>
-                        <div className="flex justify-between flex-wrap">
-                          <span className="text-gray-400">Change Percentage:</span>
-                          <span className={`font-medium ${analytics.latestData.downloads.changePercentage >= 0 ? 'text-green-400' : 'text-red-400'}`}>
-                            {analytics.latestData.downloads.changePercentage >= 0 ? '+' : ''}{analytics.latestData.downloads.changePercentage}%
-                          </span>
-                        </div>
+                  </div>
+
+                  <div className="cb-well rounded-2xl p-5 space-y-3">
+                    <h3 className="flex items-center gap-2 text-sm font-semibold">
+                      <TrendingUp className="h-4 w-4 text-[var(--cb-primary-ink)]" aria-hidden="true" />
+                      <span>Download Stats</span>
+                    </h3>
+                    <div className="space-y-2 text-sm">
+                      <div className="flex justify-between">
+                        <span className="cb-faint">Current Downloads</span>
+                        <span className="font-semibold">
+                          {formatCompactNumber(analytics.latestData.downloads.count)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="cb-faint">Catalog Share</span>
+                        <span className="font-semibold">
+                          {analytics.latestData.downloads.percentage}%
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="cb-faint">Recent Change</span>
+                        <span
+                          className={`font-semibold ${
+                            analytics.latestData.downloads.change >= 0
+                              ? 'text-[var(--cb-up)]'
+                              : 'text-[var(--cb-down)]'
+                          }`}
+                        >
+                          {analytics.latestData.downloads.change >= 0 ? '+' : ''}
+                          {formatCompactNumber(analytics.latestData.downloads.change)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="cb-faint">Change Percentage</span>
+                        <span
+                          className={`font-semibold ${
+                            analytics.latestData.downloads.changePercentage >= 0
+                              ? 'text-[var(--cb-up)]'
+                              : 'text-[var(--cb-down)]'
+                          }`}
+                        >
+                          {analytics.latestData.downloads.changePercentage >= 0 ? '+' : ''}
+                          {analytics.latestData.downloads.changePercentage}%
+                        </span>
                       </div>
                     </div>
                   </div>
                 </div>
               ) : (
-                <div className="text-center py-8 text-gray-400">
-                  <Music className="h-12 w-12 mx-auto mb-3 text-gray-600" />
-                  <p>No report data available for this release</p>
+                <div className="py-8 text-center cb-faint text-sm">
+                  No report data available for this release
                 </div>
               )}
-            </CardContent>
-          </Card>
-        </>
-      )}
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
-} 
+}

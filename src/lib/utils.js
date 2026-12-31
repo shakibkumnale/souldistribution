@@ -80,11 +80,21 @@ export function serializeMongoDB(obj) {
   
   // Handle objects
   if (typeof obj === 'object') {
-    // Check if it's an ObjectId (has _bsontype or matches ObjectID pattern)
-    if (obj._bsontype === 'ObjectID' || 
-        obj.constructor?.name === 'ObjectID' || 
-        (obj.id && obj.toString && Object.keys(obj).length === 2)) {
-      return obj.toString();
+    // Handle BSON 5/6 ObjectId (_bsontype === 'ObjectId' | 'ObjectID' or .toHexString())
+    if (
+      obj._bsontype === 'ObjectId' ||
+      obj._bsontype === 'ObjectID' ||
+      typeof obj.toHexString === 'function' ||
+      obj.constructor?.name === 'ObjectId' ||
+      obj.constructor?.name === 'ObjectID' ||
+      (obj.id && obj.toString && Object.keys(obj).length === 2)
+    ) {
+      return typeof obj.toHexString === 'function' ? obj.toHexString() : obj.toString();
+    }
+
+    // Handle Buffer / Uint8Array
+    if (typeof Buffer !== 'undefined' && Buffer.isBuffer(obj)) {
+      return obj.toString('hex');
     }
     
     // Handle regular objects with properties

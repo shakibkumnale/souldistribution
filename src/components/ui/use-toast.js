@@ -1,10 +1,27 @@
 // Inspired by react-hot-toast library
 import * as React from "react"
+import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 
 import { Toast, ToastTitle, ToastDescription, ToastClose, ToastProvider, ToastViewport } from "@/components/ui/toast"
+import { REDUCED_FADE, SPRING_SNAPPY } from "@/lib/motion"
 
-const TOAST_LIMIT = 1
+const TOAST_LIMIT = 4
 const TOAST_REMOVE_DELAY = 4500
+const TOAST_DEDUPE_WINDOW_MS = 3000
+const recentToastKeys = new Map()
+
+const VARIANT_STYLES = {
+  default: 'border-[var(--cb-line)] text-[var(--cb-text)]',
+  destructive: 'border-[var(--cb-down)]/30 text-[var(--cb-text)]',
+  warning: 'border-[var(--cb-warn)]/35 text-[var(--cb-text)]',
+  success: 'border-[var(--cb-up)]/35 text-[var(--cb-text)]',
+}
+
+const VARIANT_DOT_COLORS = {
+  destructive: 'bg-[var(--cb-down)]',
+  warning: 'bg-[var(--cb-warn)]',
+  success: 'bg-[var(--cb-up)]',
+}
 
 export const toastActionTypes = {
   ADD_TOAST: "ADD_TOAST",
@@ -109,8 +126,29 @@ function toast({
   description,
   action,
   duration = 4500,
+  variant = 'default',
+  dedupeKey,
+  dedupeWindowMs = TOAST_DEDUPE_WINDOW_MS,
   ...props
 }) {
+  const effectiveDedupeKey =
+    dedupeKey ??
+    (variant === 'destructive' || variant === 'warning'
+      ? `${variant}|${String(title || '')}|${String(description || '')}`
+      : null)
+
+  if (effectiveDedupeKey) {
+    const now = Date.now()
+    for (const [k, ts] of recentToastKeys.entries()) {
+      if (now - ts > dedupeWindowMs * 4) recentToastKeys.delete(k)
+    }
+    const lastTs = recentToastKeys.get(effectiveDedupeKey)
+    if (lastTs && now - lastTs < dedupeWindowMs) {
+      return { id: null, deduped: true, dismiss: () => {}, update: () => {} }
+    }
+    recentToastKeys.set(effectiveDedupeKey, now)
+  }
+
   const id = genId()
 
   const update = (nextProps) =>
@@ -135,6 +173,7 @@ function toast({
       description,
       action,
       duration,
+      variant,
       onOpenChange: (open) => {
         if (!open) dismiss()
       },
@@ -148,6 +187,7 @@ function toast({
 
   return {
     id,
+    deduped: false,
     dismiss,
     update,
   }
@@ -178,26 +218,55 @@ function useToast() {
 
 export function Toaster() {
   const { toasts } = useToast()
+  const reduced = useReducedMotion()
 
   return (
     <ToastProvider duration={4500}>
-      {toasts.map(function ({ id, title, description, action, ...props }) {
-        return (
-          <Toast key={id} {...props}>
-            <div className="grid gap-1 pr-4">
-              {title && <ToastTitle>{title}</ToastTitle>}
-              {description && (
-                <ToastDescription>{description}</ToastDescription>
-              )}
-            </div>
-            {action}
-            <ToastClose />
-          </Toast>
-        )
-      })}
-      <ToastViewport />
+      <AnimatePresence mode="popLayout" initial={false}>
+        {toasts.filter((t) => t.open !== false).map(function ({ id, title, description, action, variant = 'default', ...props }) {
+          const dotColor = VARIANT_DOT_COLORS[variant]
+          return (
+            <motion.div
+              key={id}
+              layout={!reduced}
+              initial={reduced ? { opacity: 0 } : { opacity: 0, y: 18, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={reduced ? { opacity: 0, transition: REDUCED_FADE } : { opacity: 0, x: 24, scale: 0.96, transition: { duration: 0.16 } }}
+              transition={reduced ? REDUCED_FADE : SPRING_SNAPPY}
+              className="w-full"
+            >
+              <Toast
+                {...props}
+                variant="default"
+                className={`cb-float rounded-2xl ${VARIANT_STYLES[variant] || VARIANT_STYLES.default} data-[state=open]:animate-none data-[state=closed]:animate-none`}
+              >
+                <div className="flex items-start gap-2.5 pr-4">
+                  {dotColor ? (
+                    <span
+                      className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${dotColor}`}
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                  <div className="grid gap-1">
+                    {title && <ToastTitle>{title}</ToastTitle>}
+                    {description && (
+                      <ToastDescription className="cb-muted">{description}</ToastDescription>
+                    )}
+                  </div>
+                </div>
+                {action}
+                <ToastClose className="cb-faint hover:text-[var(--cb-text)]" />
+              </Toast>
+            </motion.div>
+          )
+        })}
+      </AnimatePresence>
+      <ToastViewport className="gap-2.5" />
     </ToastProvider>
   )
 }
 
 export { useToast, toast }
+export function __resetToastDedupeForTests() {
+  recentToastKeys.clear()
+}

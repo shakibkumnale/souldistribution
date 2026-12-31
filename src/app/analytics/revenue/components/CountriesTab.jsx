@@ -1,107 +1,222 @@
 'use client';
-import { useState, useEffect } from 'react';
-import { BarChart, Bar, Cell, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
-import { Loader2 } from 'lucide-react';
-import { formatCurrency, formatNumber, CHART_COLORS, getPlatformColor, BackButton, PlatformBadge, CustomTooltip, TrackRow, Skeleton } from './shared';
 
-// Country flag emoji helper
+import { useState, useEffect, useRef } from 'react';
+import { Loader2 } from 'lucide-react';
+import { CorbelDonut } from '@/components/corbel/CorbelCharts';
+import { CorbelHandoff, formatMoney } from '@/components/corbel/CorbelPrimitives';
+import { GsapPagination } from '@/components/corbel/GsapMotionKit';
+import { InlineError } from '@/components/ui/ErrorDisplay';
+import { requestJson } from '@/lib/http-client';
+import { isAbortError } from '@/lib/error-reporter';
+import {
+  formatCurrency,
+  formatNumber,
+  getPlatformColor,
+  BackButton,
+  TrackRow,
+  Skeleton,
+} from './shared';
+
 function countryFlag(code) {
-    if (!code || code.length !== 2) return '🌐';
-    return String.fromCodePoint(...[...code.toUpperCase()].map(c => c.charCodeAt(0) + 127397));
+  if (!code || code.length !== 2) return '🌐';
+  return String.fromCodePoint(...[...code.toUpperCase()].map((c) => c.charCodeAt(0) + 127397));
 }
 
 function CountryDetail({ country, onBack, onSelectTrack }) {
-    const [data, setData] = useState(null);
-    const [loading, setLoading] = useState(true);
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState('');
 
-    useEffect(() => {
-        fetch(`/api/analytics/revenue?view=country-detail&country=${encodeURIComponent(country)}`)
-            .then(r => r.json()).then(d => { setData(d); setLoading(false); });
-    }, [country]);
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setErrorMsg('');
+    requestJson(`/api/analytics/revenue?view=country-detail&country=${encodeURIComponent(country)}`, {
+      signal: controller.signal,
+    })
+      .then((d) => {
+        if (!controller.signal.aborted) setData(d);
+      })
+      .catch((err) => {
+        if (!isAbortError(err)) setErrorMsg(err?.userMessage || 'Unable to load country details.');
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [country]);
 
-    if (loading) return <div className="flex justify-center h-48 items-center"><Loader2 className="w-8 h-8 text-purple-400 animate-spin" /></div>;
-
-    const { summary = {}, topTracks = [], storeBreakdown = [] } = data || {};
-
+  if (loading) {
     return (
-        <div>
-            <BackButton onClick={onBack} label="All Countries" />
-            <div className="flex items-center gap-4 mb-6 p-5 bg-gray-900/60 border border-gray-800 rounded-xl">
-                <span className="text-5xl">{countryFlag(country)}</span>
-                <div>
-                    <h2 className="text-2xl font-bold text-white">{country}</h2>
-                    <p className="text-purple-400 font-semibold">{formatCurrency(summary.netEarnings)} <span className="text-gray-500 font-normal text-sm">total revenue · {formatNumber(summary.quantity)} streams</span></p>
-                </div>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div className="bg-gray-900/60 border border-gray-800 rounded-xl overflow-hidden">
-                    <div className="px-5 py-3 border-b border-gray-800"><h3 className="text-sm font-semibold text-gray-300">Top Tracks in {country}</h3></div>
-                    <table className="w-full text-sm">
-                        <thead><tr className="border-b border-gray-800"><th className="px-4 py-2 text-gray-400 text-left">#</th><th className="px-4 py-2 text-gray-400 text-left">Track</th><th className="px-4 py-2 text-gray-400 text-right">Earnings</th><th className="px-4 py-2 text-gray-400 text-right hidden sm:table-cell">Qty</th></tr></thead>
-                        <tbody>
-                            {topTracks.map((t, i) => <TrackRow key={i} track={t} rank={i + 1} onClick={() => t.isrc && onSelectTrack({ isrc: t.isrc, title: t.track })} />)}
-                        </tbody>
-                    </table>
-                </div>
-
-                <div className="bg-gray-900/60 border border-gray-800 rounded-xl p-5">
-                    <h3 className="text-sm font-semibold text-gray-300 mb-4">Revenue by Platform in {country}</h3>
-                    {storeBreakdown.length > 0 && (
-                        <div style={{ height: Math.max(160, storeBreakdown.length * 30) }}>
-                            <ResponsiveContainer width="100%" height="100%">
-                                <BarChart data={storeBreakdown} layout="vertical" margin={{ left: 0, right: 72 }}>
-                                    <XAxis type="number" hide />
-                                    <YAxis type="category" dataKey="_id" tick={{ fill: '#9ca3af', fontSize: 11 }} width={80} />
-                                    <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgba(255,255,255,0.04)' }} />
-                                    <Bar dataKey="netEarnings" radius={[0, 4, 4, 0]}
-                                        label={{ position: 'right', fill: '#9ca3af', fontSize: 10, formatter: (v) => formatCurrency(v) }}>
-                                        {storeBreakdown.map(s => <Cell key={s._id} fill={getPlatformColor(s._id)} />)}
-                                    </Bar>
-                                </BarChart>
-                            </ResponsiveContainer>
-                        </div>
-                    )}
-                </div>
-            </div>
+      <div className="space-y-6" aria-hidden="true">
+        <div className="h-9 w-28 rounded-full bg-[var(--cb-well)] animate-pulse" />
+        <div className="cb-pane h-[98px] animate-pulse" />
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <div className="cb-pane h-80 animate-pulse lg:col-span-7" />
+          <div className="cb-pane h-80 animate-pulse lg:col-span-5" />
         </div>
+      </div>
     );
+  }
+
+  const { summary = {}, topTracks = [], storeBreakdown = [] } = data || {};
+  const donutParts = storeBreakdown.slice(0, 5).map((s) => ({
+    label: s._id || 'Other',
+    value: s.netEarnings || 0,
+    color: getPlatformColor(s._id),
+  }));
+
+  return (
+    <div className="space-y-6">
+      <BackButton onClick={onBack} label="All Countries" />
+      {errorMsg ? <InlineError message={errorMsg} /> : null}
+      <div className="cb-pane flex items-center gap-4 p-5">
+        <span className="text-5xl">{countryFlag(country)}</span>
+        <div>
+          <h2 className="text-2xl font-bold tracking-[-0.02em]">{country}</h2>
+          <p className="font-semibold text-[var(--cb-primary-ink)]">
+            {formatCurrency(summary.netEarnings)}{' '}
+            <span className="cb-faint text-sm font-normal">
+              total revenue · {formatNumber(summary.quantity)} streams
+            </span>
+          </p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="cb-pane overflow-hidden lg:col-span-7">
+          <div className="border-b border-[var(--cb-line)] px-5 py-3.5">
+            <h3 className="text-sm font-semibold">Top Tracks in {country}</h3>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="cb-faint border-b border-[var(--cb-line)] text-left text-xs uppercase">
+                  <th className="px-4 py-2.5">#</th>
+                  <th className="px-4 py-2.5">Track</th>
+                  <th className="px-4 py-2.5 text-right">Earnings</th>
+                  <th className="hidden px-4 py-2.5 text-right sm:table-cell">Qty</th>
+                </tr>
+              </thead>
+              <tbody>
+                {topTracks.map((t, i) => (
+                  <TrackRow
+                    key={i}
+                    track={t}
+                    rank={i + 1}
+                    onClick={() => t.isrc && onSelectTrack({ isrc: t.isrc, title: t.track })}
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div className="cb-pane p-5 lg:col-span-5">
+          {donutParts.length > 0 ? (
+            <CorbelDonut
+              title={`Platforms in ${country}`}
+              totalLabel="country total"
+              parts={donutParts}
+              totalValue={summary.netEarnings || 0}
+              formatTotal={formatCurrency}
+              formatPart={formatMoney}
+            />
+          ) : (
+            <p className="cb-faint py-12 text-center text-sm">No platform breakdown available.</p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export default function CountriesTab({ onSelectTrack, initialCountry }) {
-    const [countries, setCountries] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [selected, setSelected] = useState(initialCountry || null);
+  const [countries, setCountries] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [selected, setSelected] = useState(initialCountry || null);
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 15;
+  const topRef = useRef(null);
 
-    useEffect(() => {
-        fetch('/api/analytics/revenue?view=countries')
-            .then(r => r.json()).then(d => { setCountries(d.countries || []); setLoading(false); });
-    }, []);
+  useEffect(() => {
+    const controller = new AbortController();
+    requestJson('/api/analytics/revenue?view=countries', { signal: controller.signal })
+      .then((d) => {
+        if (!controller.signal.aborted) setCountries(d?.countries || []);
+      })
+      .catch((err) => {
+        if (!isAbortError(err)) setErrorMsg(err?.userMessage || 'Unable to load countries.');
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, []);
 
-    useEffect(() => { if (initialCountry) setSelected(initialCountry); }, [initialCountry]);
+  useEffect(() => {
+    if (initialCountry) setSelected(initialCountry);
+  }, [initialCountry]);
 
-    if (selected) return <CountryDetail country={selected} onBack={() => setSelected(null)} onSelectTrack={onSelectTrack} />;
-
-    if (loading) return <Skeleton className="h-80 w-full mt-4" />;
-
-    const max = countries[0]?.netEarnings || 1;
-
+  if (selected) {
     return (
-        <div className="space-y-2.5">
-            {countries.map((c, i) => (
-                <button key={c._id} onClick={() => setSelected(c._id)}
-                    className="w-full flex items-center gap-4 p-3 bg-gray-900/60 border border-gray-800 rounded-xl hover:border-purple-600/50 transition-all group">
-                    <span className="text-2xl w-8 flex-shrink-0">{countryFlag(c._id)}</span>
-                    <span className="text-gray-200 font-medium w-12 text-sm flex-shrink-0">{c._id}</span>
-                    <div className="flex-1">
-                        <div className="h-2 rounded-full bg-gray-800 overflow-hidden">
-                            <div className="h-2 rounded-full transition-all" style={{ width: `${(c.netEarnings / max) * 100}%`, backgroundColor: CHART_COLORS[i % CHART_COLORS.length] }} />
-                        </div>
-                    </div>
-                    <span className="text-purple-400 font-semibold text-sm w-20 text-right flex-shrink-0">{formatCurrency(c.netEarnings)}</span>
-                    <span className="text-gray-600 text-xs w-16 text-right flex-shrink-0 hidden sm:block">{formatNumber(c.quantity)} streams</span>
-                </button>
-            ))}
-        </div>
+      <CountryDetail
+        country={selected}
+        onBack={() => setSelected(null)}
+        onSelectTrack={onSelectTrack}
+      />
     );
+  }
+
+  const max = countries[0]?.netEarnings || 1;
+  const pagedCountries = countries.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+  return (
+    <CorbelHandoff loading={loading} skeleton={<Skeleton className="mt-4 h-80 w-full" />}>
+      <div ref={topRef} className="scroll-mt-24 space-y-4">
+        {errorMsg ? <InlineError message={errorMsg} /> : null}
+        <div className="cb-pane overflow-hidden">
+        <div className="divide-y divide-[var(--cb-line)]">
+          {pagedCountries.map((c) => (
+            <button
+              key={c._id}
+              type="button"
+              onClick={() => setSelected(c._id)}
+              className="cb-row flex w-full items-center gap-4 px-5 py-3.5 text-left transition-colors"
+            >
+              <span className="w-8 flex-shrink-0 text-2xl">{countryFlag(c._id)}</span>
+              <span className="w-14 flex-shrink-0 text-sm font-semibold">{c._id || '—'}</span>
+              <div className="flex-1">
+                <div className="cb-well h-2 overflow-hidden rounded-full">
+                  <div
+                    className="h-full rounded-full transition-all"
+                    style={{
+                      width: `${Math.max(2, (c.netEarnings / max) * 100)}%`,
+                      background: 'var(--cb-primary)',
+                    }}
+                  />
+                </div>
+              </div>
+              <span className="w-24 flex-shrink-0 text-right text-sm font-semibold text-[var(--cb-primary-ink)]">
+                {formatCurrency(c.netEarnings)}
+              </span>
+              <span className="cb-faint hidden w-24 flex-shrink-0 text-right text-xs sm:block">
+                {formatNumber(c.quantity)} streams
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+      <GsapPagination
+        currentPage={page}
+        totalItems={countries.length}
+        pageSize={PAGE_SIZE}
+        onPageChange={setPage}
+        scrollTargetRef={topRef}
+        label="Countries pagination"
+      />
+      </div>
+    </CorbelHandoff>
+  );
 }

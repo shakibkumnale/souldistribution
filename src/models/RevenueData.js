@@ -66,8 +66,25 @@ const RevenueDataSchema = new mongoose.Schema({
     type: String
   },
 
-  // Metadata
+  // Metadata & historical report lineage (additive, backwards-compatible)
   reportFile: String,
+  reportUploadId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'ReportUpload',
+    index: true
+  },
+  reportVersion: {
+    type: Number,
+    default: 1
+  },
+  sourceFormat: {
+    type: String,
+    default: 'landr_royalties_v1'
+  },
+  currency: {
+    type: String,
+    default: 'USD'
+  },
   uploadDate: {
     type: Date,
     default: Date.now
@@ -90,6 +107,8 @@ RevenueDataSchema.index({ store: 1, country: 1 });
 RevenueDataSchema.index({ country: 1 });
 RevenueDataSchema.index({ store: 1 });
 RevenueDataSchema.index({ paymentDate: 1 });
+RevenueDataSchema.index({ reportFile: 1 });
+RevenueDataSchema.index({ reportingPeriodStart: 1, reportingPeriodEnd: 1 });
 RevenueDataSchema.index({ rowHash: 1 }, { unique: true, sparse: true });
 RevenueDataSchema.index({ releaseId: 1, store: 1 });
 RevenueDataSchema.index({ track: 1, netEarnings: -1 });

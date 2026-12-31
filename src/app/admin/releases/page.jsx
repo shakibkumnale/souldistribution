@@ -12,6 +12,7 @@ import ReleaseForm from '@/components/admin/ReleaseForm';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { useToast } from '@/components/ui/use-toast';
 import { useRefresh } from '@/lib/refresh-context';
+import { CorbelElasticPanel, CorbelModal } from '@/components/corbel/CorbelPrimitives';
 
 // Helper function to ensure all ObjectId instances are properly serialized
 function ensureString(value) {
@@ -223,9 +224,9 @@ export default function AdminReleases() {
               <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
             </span>
           </div>
-          <Button
+          <button
             type="button"
-            className="flex items-center gap-1 bg-purple-600 hover:bg-purple-700"
+            className="cb-btn cb-btn-ink cb-btn-sm"
             onClick={() => {
               setPrefillArtistId('');
               setShowAddModal(true);
@@ -233,7 +234,7 @@ export default function AdminReleases() {
           >
             <Plus className="h-4 w-4" />
             Add Release
-          </Button>
+          </button>
         </div>
       </div>
       
@@ -244,93 +245,86 @@ export default function AdminReleases() {
       )}
       
       {success && (
-        <Alert variant="success" className="bg-green-50 text-green-800 border-green-200">
+        <Alert className="bg-[var(--cb-up-soft)] text-[var(--cb-up)] border-[var(--cb-up)]">
           <AlertDescription>{success}</AlertDescription>
         </Alert>
       )}
       
-      <Card>
+      <Card className="cb-pane border-0">
         <CardHeader>
-          <CardTitle>All Releases</CardTitle>
+          <CardTitle>All Releases ({filteredReleases.length})</CardTitle>
         </CardHeader>
         <CardContent>
           <Suspense fallback={<div>Loading releases...</div>}>
-            <div className="max-h-[600px] overflow-y-auto custom-scrollbar pr-2">
-              <div className="grid grid-cols-1 gap-4">
-                {filteredReleases.length > 0 ? (
-                  filteredReleases.map((release, index) => {
-                    const releaseSlug = release.slug || `release-${index}`;
+            <CorbelElasticPanel className="max-h-[600px] pr-2" innerClassName="grid grid-cols-1 gap-3">
+              {filteredReleases.length > 0 ? (
+                filteredReleases.map((release, index) => {
+                  const releaseSlug = release.slug || `release-${index}`;
 
-                    return (
-                      <div key={release._id || `release-${index}`} className="flex items-center justify-between p-4 border border-gray-800 rounded-lg">
-                        <div className="flex items-center gap-4">
-                          <img
-                            src={release.coverImage || '/images/placeholder-cover.jpg'}
-                            alt={release.title}
-                            onError={(e) => {
-                              e.currentTarget.onerror = null;
-                              e.currentTarget.src = '/images/placeholder-cover.jpg';
-                            }}
-                            className="w-16 h-16 object-cover rounded"
-                          />
-                          <div>
-                            <h3 className="font-medium">{release.title}</h3>
-                            <p className="text-sm text-gray-400">
-                              {(release.artists || []).map(artist =>
-                                typeof artist === 'string'
-                                  ? artist
-                                  : (artist?.name || 'Unknown Artist')
-                              ).join(', ')}
-                            </p>
-                          </div>
+                  return (
+                    <div key={release._id || `release-${index}`} className="cb-row flex items-center justify-between p-4 border border-[var(--cb-line)] rounded-2xl transition-transform active:scale-[0.995]">
+                      <div className="flex items-center gap-4 min-w-0">
+                        <img
+                          src={release.coverImage || '/images/placeholder-cover.jpg'}
+                          alt={release.title}
+                          onError={(e) => {
+                            e.currentTarget.onerror = null;
+                            e.currentTarget.src = '/images/placeholder-cover.jpg';
+                          }}
+                          className="w-14 h-14 object-cover rounded-xl border border-[var(--cb-line)] flex-none"
+                        />
+                        <div className="min-w-0">
+                          <h3 className="font-semibold truncate">{release.title}</h3>
+                          <p className="text-sm cb-faint truncate">
+                            {(release.artists || []).map(artist =>
+                              typeof artist === 'string'
+                                ? artist
+                                : (artist?.name || 'Unknown Artist')
+                            ).join(', ')}
+                          </p>
                         </div>
-                        <Button variant="outline" asChild>
-                          <Link href={`/admin/releases/${releaseSlug}`}>
-                            Edit
-                          </Link>
-                        </Button>
                       </div>
-                    );
-                  })
-                ) : (
-                  <p className="text-sm text-muted-foreground">
-                    No releases found. Add your first release to get started.
-                  </p>
-                )}
-              </div>
-            </div>
+                      <Button variant="outline" size="sm" asChild>
+                        <Link href={`/admin/releases/${releaseSlug}`}>
+                          Edit
+                        </Link>
+                      </Button>
+                    </div>
+                  );
+                })
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  No releases found. Add your first release to get started.
+                </p>
+              )}
+            </CorbelElasticPanel>
           </Suspense>
         </CardContent>
       </Card>
 
-      {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 overflow-y-auto">
-          <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-xl font-bold">Add New Release</h2>
-              <Button type="button" variant="ghost" size="icon" onClick={closeAddModal}>
-                <X className="h-5 w-5" />
-              </Button>
-            </div>
-            <ReleaseForm
-              artists={artists}
-              defaultArtistIds={prefillArtistId ? [prefillArtistId] : []}
-              onSubmit={handleSubmitRelease}
-              key={`${success}-${prefillArtistId}`}
-            />
-            {loading && (
-              <div className="flex items-center justify-center py-4">
-                <Loader2 className="h-6 w-6 animate-spin text-purple-600" />
-                <span className="ml-2">Creating release...</span>
-              </div>
-            )}
+      <CorbelModal
+        open={showAddModal}
+        onClose={closeAddModal}
+        title="Add New Release"
+        maxWidth="max-w-3xl"
+      >
+        <ReleaseForm
+          artists={artists}
+          defaultArtistIds={prefillArtistId ? [prefillArtistId] : []}
+          onSubmit={handleSubmitRelease}
+          key={`${success}-${prefillArtistId}`}
+        />
+        {loading && (
+          <div className="flex items-center justify-center py-4">
+            <Loader2 className="h-6 w-6 animate-spin text-[var(--cb-primary)]" />
+            <span className="ml-2">Creating release...</span>
           </div>
-        </div>
-      )}
+        )}
+      </CorbelModal>
 
       <div className="mt-8">
         <h2 className="text-xl font-semibold mb-4">Add New Release</h2>
-        <Card>
+        <Card className="cb-pane border-0">
           <CardContent className="pt-6">
             <Suspense fallback={<div>Loading form...</div>}>
               <div className="space-y-4">
@@ -342,7 +336,7 @@ export default function AdminReleases() {
                 />
                 {loading && (
                   <div className="flex items-center justify-center py-4">
-                    <Loader2 className="h-6 w-6 animate-spin text-purple-600" />
+                    <Loader2 className="h-6 w-6 animate-spin text-[var(--cb-primary)]" />
                     <span className="ml-2">Creating release...</span>
                   </div>
                 )}

@@ -1,9 +1,10 @@
 // src/app/releases/page.jsx
 import { Suspense } from 'react';
 import ReleasesGrid from '@/components/releases/ReleasesGrid';
-import connectToDatabase from '@/lib/db';
-import Release from '@/models/Release';
-import Artist from '@/models/Artist';
+import { getPublicReleases } from '@/lib/public-queries';
+
+// ISR backed by tag-based on-demand invalidation (`releases`, `catalog`)
+export const revalidate = 3600;
 
 // Add metadata for the releases page
 export const metadata = {
@@ -11,12 +12,12 @@ export const metadata = {
   description: 'Discover the latest music releases from independent artists on Soul Distribution. Stream new songs and albums distributed across major platforms like Spotify, Apple Music, and more.',
   keywords: ['music releases', 'new music', 'independent artists', 'streaming music', 'latest songs'],
   alternates: {
-    canonical: '/releases',
+    canonical: 'https://souldistribution.in/releases',
   },
   openGraph: {
     title: 'Latest Music Releases | Soul Distribution',
     description: 'Discover the latest music from independent artists. Stream new releases distributed across Spotify, Apple Music, YouTube Music and more.',
-    url: '/releases',
+    url: 'https://souldistribution.in/releases',
     type: 'website',
     images: [
       {
@@ -31,71 +32,7 @@ export const metadata = {
 
 async function getReleases() {
   try {
-    await connectToDatabase();
-    
-    const releases = await Release.find({})
-      .sort({ releaseDate: -1 })
-      .populate('artists', 'name')
-      .lean();
-    
-    return releases.map(release => {
-      // Add safe check for artists
-      const artistName = release.artists && 
-                         release.artists.length > 0 && 
-                         release.artists[0] && 
-                         release.artists[0].name ? 
-                         release.artists[0].name : 'Unknown Artist';
-      
-      // Helper function to convert MongoDB objects to plain objects
-      const serializeObjectId = (obj) => {
-        if (!obj) return obj;
-        
-        if (obj._id && typeof obj._id.toString === 'function') {
-          return { ...obj, _id: obj._id.toString() };
-        }
-        
-        return obj;
-      };
-      
-      // Serialize artists array
-      const serializedArtists = Array.isArray(release.artists) 
-        ? release.artists.map(artist => {
-            if (!artist) return '';
-            if (typeof artist === 'string') return artist;
-            if (artist._id) {
-              return {
-                ...artist,
-                _id: artist._id.toString()
-              };
-            }
-            return artist;
-          })
-        : [];
-      
-      // Serialize featuring artists if they exist
-      const serializedFeaturingArtists = Array.isArray(release.featuringArtists)
-        ? release.featuringArtists.map(artist => {
-            if (!artist) return null;
-            if (artist._id) {
-              return {
-                ...artist,
-                _id: artist._id.toString()
-              };
-            }
-            return artist;
-          })
-        : [];
-      
-      return {
-        ...release,
-        _id: release._id.toString(),
-        artists: serializedArtists,
-        featuringArtists: serializedFeaturingArtists, 
-        artistName,
-        createdAt: release.createdAt ? release.createdAt.toISOString() : new Date().toISOString(),
-        releaseDate: release.releaseDate ? release.releaseDate.toISOString() : new Date().toISOString(),
-      };
-    });
+    return await getPublicReleases();
   } catch (error) {
     console.error('Error fetching releases:', error);
     return [];
@@ -111,7 +48,7 @@ export default async function ReleasesPage() {
     '@type': 'CollectionPage',
     name: 'Music Releases | Soul Distribution',
     description: 'Discover the latest music releases from independent artists on Soul Distribution.',
-    url: 'https://souldistribution.com/releases',
+    url: 'https://souldistribution.in/releases',
     numberOfItems: releases.length,
     itemListElement: releases.slice(0, 10).map((release, index) => ({
       '@type': 'ListItem',
@@ -123,26 +60,35 @@ export default async function ReleasesPage() {
           '@type': 'MusicGroup',
           name: release.artistName || 'Various Artists'
         },
-        url: `https://souldistribution.com/releases/${release.slug}`,
+        url: `https://souldistribution.in/releases/${release.slug}`,
         datePublished: release.releaseDate
       }
     }))
   };
   
   return (
-    <main className="py-12 px-4 md:px-8 max-w-7xl mx-auto">
-      {/* Add structured data */}
+    <div className="py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-6">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(collectionPageJsonLd) }}
       />
-      
-      <h1 className="text-4xl font-bold mb-8">Our Releases</h1>
-      
-      <Suspense fallback={<div>Loading releases...</div>}>
+
+      <div className="cb-ocean p-6 sm:p-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <span className="inline-flex rounded-full bg-white/15 px-3 py-1 text-xs font-semibold mb-2">
+            Catalog · {releases.length} Releases
+          </span>
+          <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight">Our Releases</h1>
+        </div>
+        <p className="cb-muted text-sm max-w-md">
+          Stream singles, EPs, and albums distributed across 150+ platforms worldwide.
+        </p>
+      </div>
+
+      <Suspense fallback={<div className="cb-pane p-8 text-center cb-muted">Loading releases...</div>}>
         <ReleasesGrid releases={releases} columns={5} enableFiltering={true} enableSorting={true} />
       </Suspense>
-    </main>
+    </div>
   );
 }
 

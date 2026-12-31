@@ -1,25 +1,22 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
+import { requestJson } from '@/lib/http-client';
 
 // Async thunk for fetching analytics data
 export const fetchAnalytics = createAsyncThunk(
   'analytics/fetchAnalytics',
-  async (artistId = '', { rejectWithValue }) => {
+  async (artistId = '', { rejectWithValue, signal }) => {
     try {
-      // Build URL with potential artist filter and higher limit
       const url = artistId
-        ? `/api/analytics?artist=${artistId}&limit=100`
-        : '/api/analytics?limit=100';
+        ? `/api/analytics?artist=${encodeURIComponent(artistId)}&limit=1000`
+        : '/api/analytics?limit=1000';
 
-      const response = await fetch(url);
-
-      if (!response.ok) {
-        throw new Error('Failed to fetch analytics data');
-      }
-
-      const data = await response.json();
+      const data = await requestJson(url, {
+        signal,
+        validate: (payload) => payload && typeof payload === 'object',
+      });
       return data;
     } catch (error) {
-      return rejectWithValue(error.message);
+      return rejectWithValue(error?.message || 'Failed to fetch analytics data');
     }
   }
 );
@@ -27,6 +24,7 @@ export const fetchAnalytics = createAsyncThunk(
 const initialState = {
   analyticsData: [],
   recentReports: [],
+  reportTimeline: [],
   currentArtist: null,
   artists: [],
   loading: false,
@@ -39,6 +37,17 @@ const analyticsSlice = createSlice({
   name: 'analytics',
   initialState,
   reducers: {
+    hydrateAnalytics: (state, action) => {
+      const payload = action.payload || {};
+      state.analyticsData = payload.analytics || [];
+      state.recentReports = payload.recentReports || [];
+      state.reportTimeline = payload.reportTimeline || [];
+      state.artists = payload.artists || [];
+      state.currentArtist = payload.currentArtist || null;
+      state.loading = false;
+      state.error = null;
+      state.lastFetched = Date.now();
+    },
     setArtistFilter: (state, action) => {
       state.artistFilter = action.payload;
     },
@@ -58,10 +67,11 @@ const analyticsSlice = createSlice({
         state.loading = false;
         state.analyticsData = action.payload.analytics || [];
         state.recentReports = action.payload.recentReports || [];
+        state.reportTimeline = action.payload.reportTimeline || [];
         state.currentArtist = action.payload.currentArtist || null;
 
-        // Only set artists list if we're not filtering
-        if (action.payload.artists) {
+        // Only update artists list if returned
+        if (action.payload.artists && (action.payload.artists.length > 0 || !state.isFiltering)) {
           state.artists = action.payload.artists;
         }
 
@@ -69,12 +79,17 @@ const analyticsSlice = createSlice({
         state.lastFetched = Date.now();
       })
       .addCase(fetchAnalytics.rejected, (state, action) => {
+        if (action.meta?.aborted) {
+          state.loading = false;
+          state.isFiltering = false;
+          return;
+        }
         state.loading = false;
-        state.error = action.payload;
+        state.error = action.payload || 'Failed to fetch analytics data';
         state.isFiltering = false;
       });
   }
 });
 
-export const { setArtistFilter, clearAnalyticsError } = analyticsSlice.actions;
-export default analyticsSlice.reducer; 
+export const { hydrateAnalytics, setArtistFilter, clearAnalyticsError } = analyticsSlice.actions;
+export default analyticsSlice.reducer;

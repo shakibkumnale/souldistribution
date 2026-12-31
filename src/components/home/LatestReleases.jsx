@@ -1,42 +1,20 @@
 'use client';
 
-// src/components/home/LatestReleases.jsx
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import { ChevronRight, Music, ChevronLeft } from 'lucide-react';
+import { GsapVelocitySlider } from '@/components/corbel/GsapMotionKit';
 import ReleasesGrid from '@/components/releases/ReleasesGrid';
 
 export default function LatestReleases({ releases = [] }) {
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(true);
   const scrollRef = useRef(null);
-  
-  // Filter to only show featured releases if on homepage
-  const releasesToShow = releases
-  
-  const checkScroll = () => {
-    if (scrollRef.current) {
-      const { scrollLeft, scrollWidth, clientWidth } = scrollRef.current;
-      setCanScrollLeft(scrollLeft > 0);
-      setCanScrollRight(scrollLeft < scrollWidth - clientWidth - 10);
-    }
-  };
 
-  useEffect(() => {
-    const scrollEl = scrollRef.current;
-    if (scrollEl) {
-      scrollEl.addEventListener('scroll', checkScroll);
-      checkScroll();
-      
-      // Add resize listener to check scroll status when window is resized
-      window.addEventListener('resize', checkScroll);
-      
-      return () => {
-        scrollEl.removeEventListener('scroll', checkScroll);
-        window.removeEventListener('resize', checkScroll);
-      };
-    }
-  }, [releases]);
+  const handleScrollState = useCallback(({ canLeft, canRight }) => {
+    setCanScrollLeft(canLeft);
+    setCanScrollRight(canRight);
+  }, []);
 
   const scroll = (direction) => {
     if (scrollRef.current) {
@@ -45,75 +23,72 @@ export default function LatestReleases({ releases = [] }) {
       scrollRef.current.scrollBy({ left: scrollAmount, behavior: 'smooth' });
     }
   };
-  
+
   return (
     <div className="w-full">
-      <div className="flex justify-between items-center mb-6 sm:mb-10">
-        <div className="flex items-center">
-          <div className="h-6 sm:h-8 w-1 bg-purple-600 rounded-full mr-3"></div>
-          <h2 className="text-xl sm:text-3xl font-bold text-white">Latest Releases</h2>
+      <div className="flex justify-between items-center mb-6">
+        <div>
+          <span className="cb-faint text-xs font-semibold uppercase tracking-wider block">
+            Fresh Catalog
+          </span>
+          <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight mt-0.5">
+            Latest Releases
+          </h2>
         </div>
-        
-        {releasesToShow.length > 0 && (
-          <div className="flex space-x-2 sm:space-x-3">
+
+        {releases.length > 0 ? (
+          <div className="flex space-x-2">
             <button
+              type="button"
               onClick={() => scroll('left')}
               disabled={!canScrollLeft}
-              className={`p-1.5 sm:p-2.5 rounded-full ${
-                canScrollLeft 
-                  ? 'bg-gradient-to-r from-purple-900 to-purple-800 text-white hover:from-purple-800 hover:to-purple-700 shadow-lg' 
-                  : 'bg-gray-800/50 text-gray-600 cursor-not-allowed'
+              className={`min-w-[40px] min-h-[40px] rounded-full flex items-center justify-center transition-all active:scale-90 ${
+                canScrollLeft
+                  ? 'bg-[var(--cb-pill)] text-[var(--cb-on-pill)]'
+                  : 'bg-[var(--cb-well)] cb-faint cursor-not-allowed'
               }`}
-              aria-label="Scroll left"
+              aria-label="Scroll releases left"
             >
-              <ChevronLeft className="h-3 w-3 sm:h-5 sm:w-5" />
+              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </button>
             <button
+              type="button"
               onClick={() => scroll('right')}
               disabled={!canScrollRight}
-              className={`p-1.5 sm:p-2.5 rounded-full ${
-                canScrollRight 
-                  ? 'bg-gradient-to-r from-purple-900 to-purple-800 text-white hover:from-purple-800 hover:to-purple-700 shadow-lg' 
-                  : 'bg-gray-800/50 text-gray-600 cursor-not-allowed'
+              className={`min-w-[40px] min-h-[40px] rounded-full flex items-center justify-center transition-all active:scale-90 ${
+                canScrollRight
+                  ? 'bg-[var(--cb-pill)] text-[var(--cb-on-pill)]'
+                  : 'bg-[var(--cb-well)] cb-faint cursor-not-allowed'
               }`}
-              aria-label="Scroll right"
+              aria-label="Scroll releases right"
             >
-              <ChevronRight className="h-3 w-3 sm:h-5 sm:w-5" />
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
-        )}
+        ) : null}
       </div>
-      
-      <div 
-        className="overflow-x-auto scrollbar-none pb-4" 
-        ref={scrollRef}
-        style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
-      >
-        <style jsx global>{`
-          .scrollbar-none::-webkit-scrollbar {
-            display: none;
-          }
-        `}</style>
-        
-        {releasesToShow.length > 0 ? (
-          <div className="min-w-max">
-            <ReleasesGrid releases={releasesToShow} className="flex space-x-4 sm:space-x-6" />
-          </div>
-        ) : (
-          <div className="flex flex-col items-center justify-center w-full min-h-[320px] bg-gradient-to-b from-gray-900/80 to-black/40 rounded-xl border border-gray-800/30">
-            <Music className="h-12 w-12 text-purple-600/40 mb-4" />
-            <p className="text-gray-400">No featured releases yet</p>
-          </div>
-        )}
-      </div>
-      
-      <div className="text-center mt-8 sm:mt-10">
-        <Link 
-          href="/releases" 
-          className="inline-flex items-center justify-center px-4 sm:px-6 py-2 sm:py-3 bg-gradient-to-r from-purple-700 to-pink-700 hover:from-purple-600 hover:to-pink-600 text-white font-medium rounded-full transition-all duration-300 shadow-lg hover:shadow-purple-900/30"
+
+      {releases.length > 0 ? (
+        <GsapVelocitySlider
+          scrollRef={scrollRef}
+          onScrollState={handleScrollState}
+          className="pb-3"
+          trackClassName="min-w-max"
+          maxTilt={5.5}
         >
-          View All Releases
-          <ChevronRight className="h-3 w-3 sm:h-4 sm:w-4 ml-1 sm:ml-2" />
+          <ReleasesGrid releases={releases} className="flex space-x-4 sm:space-x-5" />
+        </GsapVelocitySlider>
+      ) : (
+        <div className="flex flex-col items-center justify-center w-full min-h-[260px] rounded-[18px] bg-[var(--cb-well)]">
+          <Music className="h-12 w-12 cb-faint mb-3" aria-hidden="true" />
+          <p className="cb-muted">No featured releases yet</p>
+        </div>
+      )}
+
+      <div className="text-center mt-6">
+        <Link href="/releases" prefetch={false} className="cb-btn cb-btn-ink">
+          <span>View All Releases</span>
+          <ChevronRight className="h-4 w-4" aria-hidden="true" />
         </Link>
       </div>
     </div>

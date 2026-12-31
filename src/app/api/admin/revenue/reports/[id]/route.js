@@ -1,16 +1,21 @@
 import { NextResponse } from 'next/server';
+import { requireAdminApi } from '@/lib/admin-auth';
 import { connectToDatabase } from '@/lib/db';
 import RevenueData from '@/models/RevenueData';
+import { revalidateCatalogEvent } from '@/lib/revalidate';
 
 function csvEscape(val) {
-  const s = val === null || val === undefined ? '' : String(val);
-  if (s.includes(',') || s.includes('"') || s.includes('\n')) {
-    return `"${s.replace(/"/g, '""')}"`;
+  const raw = val === null || val === undefined ? '' : String(val);
+  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  if (safe.includes(',') || safe.includes('"') || safe.includes('\n')) {
+    return `"${safe.replace(/"/g, '""')}"`;
   }
-  return s;
+  return safe;
 }
 
 export async function GET(request, { params }) {
+  const auth = await requireAdminApi(request);
+  if (!auth.ok) return auth.response;
   try {
     await connectToDatabase();
     const { id } = await params;
@@ -79,6 +84,8 @@ export async function GET(request, { params }) {
 }
 
 export async function DELETE(request, { params }) {
+  const auth = await requireAdminApi(request);
+  if (!auth.ok) return auth.response;
   try {
     await connectToDatabase();
     const { id } = await params;
@@ -88,6 +95,8 @@ export async function DELETE(request, { params }) {
     if (!result.deletedCount) {
       return NextResponse.json({ error: 'Report not found' }, { status: 404 });
     }
+
+    revalidateCatalogEvent('revenue-report.deleted', { reportFile });
 
     return NextResponse.json({
       success: true,

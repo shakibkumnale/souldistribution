@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { requireAdminApi } from '@/lib/admin-auth';
 import { fetchTrackFromSpotify, findOrCreateArtistFromSpotify } from '@/lib/api';
 import { connectToDatabase } from '@/lib/db';
 import Artist from '@/models/Artist';
@@ -8,6 +9,8 @@ import Artist from '@/models/Artist';
  * Fetches track data from Spotify and processes artists
  */
 export async function GET(request) {
+  const auth = await requireAdminApi(request);
+  if (!auth.ok) return auth.response;
   try {
     const { searchParams } = new URL(request.url);
     const trackId = searchParams.get('trackId');

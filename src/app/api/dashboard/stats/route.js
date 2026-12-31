@@ -1,10 +1,13 @@
 import { NextResponse } from 'next/server';
+import { requireAdminApi } from '@/lib/admin-auth';
 import { connectToDatabase } from '@/lib/db';
 import Artist from '@/models/Artist';
 import Release from '@/models/Release';
 import StreamData from '@/models/StreamData';
 
-export async function GET() {
+export async function GET(request) {
+  const auth = await requireAdminApi(request);
+  if (!auth.ok) return auth.response;
   try {
     await connectToDatabase();
     
